@@ -14,6 +14,7 @@ export BROWSER=brave
 # See https://github.com/ohmyzsh/ohmyzsh/wiki/Themes
 ZSH_THEME="robbyrussell"
 
+
 # Set list of themes to pick from when loading at random
 # Setting this variable when ZSH_THEME=random will cause zsh to load
 # a theme from this variable instead of looking in $ZSH/themes/
@@ -66,6 +67,29 @@ DISABLE_UNTRACKED_FILES_DIRTY="true"
 # see 'man strftime' for details.
 HIST_STAMPS="dd.mm.yyyy"
 
+#auto Suggestion
+autoload -U compinit
+compinit
+
+# 3. Carapace (data provider)
+export CARAPACE_BRIDGES='bash,fish'
+source <(carapace _carapace)
+# UI tweaks
+# zstyle ':completion:*' menu select
+# zstyle ':completion:*' format $'\e[2;37mCompleting %d\e[m'
+# zstyle ':completion:*' group-name ''
+# zstyle ':completion:*' verbose yes
+
+# fzf UI tweaks (cleaner than what you had)
+zstyle ':fzf-tab:*' fzf-flags --height=60% --layout=reverse --border --info=inline
+# zstyle ':fzf-tab:*' show-group yes
+# zstyle ':fzf-tab:*' group-colors \
+#   $'\033[1;34m' \
+#   $'\033[1;33m' \
+#   $'\033[1;35m'
+# Switch groups (this one is actually useful now)
+# zstyle ':fzf-tab:*' switch-group ',' '.'
+
 # Would you like to use another custom folder than $ZSH/custom?
 # ZSH_CUSTOM=/path/to/new-custom-folder
 
@@ -74,7 +98,8 @@ HIST_STAMPS="dd.mm.yyyy"
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(zsh-autosuggestions  tmux tldr  git extract  history colorize  ngrok bun npm pip timer)
+plugins=(fzf-tab zsh-autosuggestions  extract  ngrok bun npm pip timer)
+# plugins=(zsh-autosuggestions  tmux tldr  git extract  history colorize  ngrok bun npm pip timer)
 
 source $ZSH/oh-my-zsh.sh
 
@@ -86,7 +111,7 @@ source $ZSH/oh-my-zsh.sh
 # export LANG=en_US.UTF-8
 export EDITOR='nvim'
 export VISUAL='nvim'
-
+export ENHANCE_THEME=tokyo_night
 # Preferred editor for local and remote sessions
 # if [[ -n $SSH_CONNECTION ]]; then
 #   export EDITOR='vim'
@@ -108,28 +133,32 @@ export VISUAL='nvim'
 # Example aliases
 # alias zshconfig="mate ~/.zshrc"
 # alias ohmyzsh="mate ~/.oh-my-zsh"
+
 #fastfetch addition
-alias python=python3.12
-alias cat=ccat
 if [[ -o interactive && -z "$TMUX" ]]; then
-  fastfetch
+fastfetch
 fi
 
+#Aliases
+alias python=python3.12
+alias q=exit
 
-#colorize settings
-ZSH_COLORIZE_TOOL=chroma
-ZSH_COLORIZE_CHROMA_FORMATTER=terminal256
+
+#eza aliases
+alias ls='eza --icons --group-directories-first'
+alias la='eza --icons --group-directories-first -a'
+alias ll='eza -lh --git --icons --modified --group-directories-first --total-size'
+alias lla='eza -lah --git --icons --modified --group-directories-first --total-size'
+alias lt='eza --tree --git --icons --level=2'
+
 
 #timer format
 TIMER_PRECISION=3
 
 #auto-suggestion settings
-##### Autosuggestions #####
 
 # Strategy order
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
-#ollma gpu maybe
-export OLLAMA_VULKAN=1
 
 # Performance tuning
 HISTSIZE=5000
@@ -137,12 +166,34 @@ SAVEHIST=5000
 setopt HIST_IGNORE_DUPS
 setopt HIST_IGNORE_SPACE
 setopt HIST_REDUCE_BLANKS
+
+# nicer color
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=242'
+
 #remaps
+
 # Navigation
-bindkey "^[h" backward-char         # Alt+h
-bindkey "^[l" forward-char          # Alt+l
-bindkey "^[j" down-line-or-history  # Alt+j
-bindkey "^[k" up-line-or-history    # Alt+k
+# Enable vi mode
+bindkey -v
+
+# Faster mode switching
+KEYTIMEOUT=1
+
+# Change cursor shape based on mode
+function zle-keymap-select {
+  if [[ $KEYMAP == vicmd ]]; then
+    echo -ne '\e[1 q'   # block cursor (NORMAL mode)
+  else
+    echo -ne '\e[5 q'   # beam cursor (INSERT mode)
+  fi
+}
+zle -N zle-keymap-select
+
+# Ensure correct cursor on startup
+function zle-line-init {
+  echo -ne '\e[5 q'     # start in insert mode → beam
+}
+zle -N zle-line-init
 
 # to run ls
 bindkey -s "^[s" "ls\n"
@@ -154,8 +205,10 @@ bindkey "^[m" run-help
 
 # Accept with Shift+Tab
 bindkey '^[[Z' autosuggest-accept
+
 # Bind Alt+l to clear the screen
 bindkey '^[c' clear-screen
+
 #Bind Alt+p to go back to previous directory
 function cd_prev_dir() {
   cd - || return
@@ -163,12 +216,13 @@ function cd_prev_dir() {
 }
 zle -N cd_prev_dir
 bindkey "^[p" cd_prev_dir   # Alt+p
-#fzf find files and dir without tmux
+
+#fzf find files and dir without tmux alt + f
 fzf-cd() {
   local target
 
-  target=$(fd . ~  --type d --type f --hidden --exclude .git 2>/dev/null | \
-    fzf --preview '
+  target=$(fd . --type d --type f --hidden --exclude .git 2>/dev/null | \
+    fzf --multi --ansi --preview '
       if [ -d {} ]; then
         tree -C {} | head -200
       else
@@ -189,12 +243,39 @@ fzf-cd() {
 }
 zle -N fzf-cd
 bindkey '^[f' fzf-cd
-# Optional: nicer color
-ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=242'
+#fzf to any folder
+fzf-cda() {
+  local target
+
+  target=$(fd . ~ --type d --hidden --exclude .git 2>/dev/null | \
+    fzf --multi --ansi --preview '
+      if [ -d {} ]; then
+        tree -C {} | head -200
+      else
+        bat --style=numbers --color=always --line-range :200 {}
+      fi
+    ' \
+    --preview-window=right:40%)
+
+  [[ -z "$target" ]] && return
 
 
+    cd "$target"
+    zle reset-prompt
+}
+
+zle -N fzf-cda
+alias ff=fzf-cda
+
+#completion nvm
 export NVM_DIR="$HOME/.config/nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
-DISABLE_AUTO_TITLE=true
+#atuin
+. "$HOME/.atuin/bin/env"
+#fzf
+
+eval "$(atuin init zsh)"
+bindkey -M vicmd -r k
+bindkey -M vicmd k up-line-or-history

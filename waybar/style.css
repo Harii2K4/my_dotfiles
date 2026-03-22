@@ -1,0 +1,250 @@
+* {
+  font-family: JetbrainsMono Nerd Font;
+  font-size: 13px;
+  min-height: 0;
+}
+
+#waybar {
+  background: transparent;
+  color: #c6d0f5;
+  margin: 2px 2px;
+  border: none;
+}
+
+#workspaces {
+  border-radius: 6px;
+  margin: 4px 6px;
+  padding: 0 3px;
+  background: rgba(16, 16, 16, 0.6);
+  border: 1px solid transparent;
+  border-image: linear-gradient(90deg,
+    rgba(140, 170, 238, 0.6) 0%,
+    rgba(153, 209, 219, 0.6) 25%,
+    rgba(202, 158, 230, 0.6) 50%,
+    rgba(234, 153, 156, 0.6) 75%,
+    rgba(140, 170, 238, 0.6) 100%
+  ) 1;
+}
+
+#workspaces button {
+  color: #babbf1;
+  border-radius: 5px;
+  padding: 0.3rem 0.5rem;
+  margin: 2px 3px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid transparent;
+}
+
+#workspaces button.active {
+  color: #99d1db;
+  background: rgba(153, 209, 219, 0.15);
+  border: 1px solid rgba(153, 209, 219, 0.3);
+  box-shadow:
+    0 0 12px rgba(153, 209, 219, 0.3),
+    inset 0 0 8px rgba(153, 209, 219, 0.1);
+}
+
+button {
+  background: transparent;
+}
+
+#workspaces button:hover {
+  background: rgba(30, 30, 30, 0.8);
+  border: 1px solid rgba(140, 170, 238, 0.2);
+  box-shadow: 0 0 8px rgba(140, 170, 238, 0.2);
+}
+
+/* Module base styling with gradient borders */
+#custom-music,
+#tray,
+#backlight,
+#clock,
+#pulseaudio,
+#network,
+#cpu,
+#memory,
+#custom-lock,
+#custom-weather,
+#custom-bluetooth,
+#custom-power,
+#temperature,
+#custom-backlight {
+  padding: 0.3rem 0.6rem;
+  margin: 4px 3px;
+  border-radius: 5px;
+  background: rgba(16, 16, 16, 0.7);
+  border: 1px solid transparent;
+  border-image: linear-gradient(135deg,
+    rgba(140, 170, 238, 0.4) 0%,
+    rgba(153, 209, 219, 0.4) 33%,
+    rgba(202, 158, 230, 0.4) 66%,
+    rgba(234, 153, 156, 0.4) 100%
+  ) 1;
+  transition: all 0.3s ease;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Hover effect for all modules */
+#custom-music:hover,
+#tray:hover,
+#backlight:hover,
+#clock:hover,
+#pulseaudio:hover,
+#network:hover,
+#cpu:hover,
+#memory:hover,
+#custom-lock:hover,
+#custom-weather:hover,
+#custom-bluetooth:hover,
+#custom-power:hover,
+#temperature:hover,
+#custom-backlight:hover {
+  border-image: linear-gradient(135deg,
+    rgba(140, 170, 238, 0.8) 0%,
+    rgba(153, 209, 219, 0.8) 33%,
+    rgba(202, 158, 230, 0.8) 66%,
+    rgba(234, 153, 156, 0.8) 100%
+  ) 1;
+  box-shadow:
+    0 0 12px rgba(140, 170, 238, 0.2),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* Color-coded modules with cyberpunk glow */
+#clock {
+  color: #8caaee;
+  text-shadow:
+    0 0 5px #8caaee,
+    0 0 10px #8caaee,
+    0 0 15px rgba(140, 170, 238, 0.8),
+    0 0 20px rgba(140, 170, 238, 0.6);
+}
+
+#clock:hover {
+  text-shadow:
+    0 0 8px #8caaee,
+    0 0 15px #8caaee,
+    0 0 20px rgba(140, 170, 238, 0.9),
+    0 0 30px rgba(140, 170, 238, 0.7);
+}
+
+#backlight {
+  color: #e5c890;
+  text-shadow: 0 0 6px rgba(229, 200, 144, 0.5);
+}
+
+#pulseaudio {
+  color: #ea999c;
+  text-shadow: 0 0 6px rgba(234, 153, 156, 0.5);
+}
+
+#custom-music {
+  color: #ca9ee6;
+  text-shadow: 0 0 6px rgba(202, 158, 230, 0.5);
+}
+
+#network {
+  color: #8caaee;
+  text-shadow: 0 0 6px rgba(140, 170, 238, 0.5);
+}
+
+#cpu {
+  color: #ef9f76;
+  text-shadow: 0 0 6px rgba(239, 159, 118, 0.5);
+}
+
+#memory {
+  color: #a6d189;
+  text-shadow: 0 0 6px rgba(166, 209, 137, 0.5);
+}
+
+#custom-weather {
+  color: #85c1dc;
+  text-shadow: 0 0 6px rgba(133, 193, 220, 0.5);
+}
+
+/* Bluetooth states with enhanced glow */
+#custom-bluetooth {
+  color: #8caaee;
+  text-shadow: 0 0 6px rgba(140, 170, 238, 0.5);
+}
+
+#custom-bluetooth.bt-on {
+  color: #99d1db;
+  text-shadow: 0 0 8px rgba(153, 209, 219, 0.6);
+  border-image: linear-gradient(135deg,
+    rgba(153, 209, 219, 0.8) 0%,
+    rgba(140, 170, 238, 0.8) 100%
+  ) 1;
+  box-shadow:
+    0 0 12px rgba(153, 209, 219, 0.3),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+#custom-bluetooth.bt-idle {
+  color: #8caaee;
+  text-shadow: 0 0 6px rgba(140, 170, 238, 0.5);
+}
+
+#custom-bluetooth.bt-off {
+  color: #b0b4bc;
+  text-shadow: none;
+  opacity: 0.6;
+}
+
+/* Power button with danger styling */
+#custom-power {
+  color: #e78284;
+  text-shadow: 0 0 6px rgba(231, 130, 132, 0.5);
+  margin-right: 6px;
+}
+
+#custom-power:hover {
+  border-image: linear-gradient(135deg,
+    rgba(231, 130, 132, 0.8) 0%,
+    rgba(234, 153, 156, 0.8) 100%
+  ) 1;
+  box-shadow:
+    0 0 16px rgba(231, 130, 132, 0.4),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* Tray styling */
+#tray {
+  margin-right: 6px;
+}
+
+#tray > .passive {
+  opacity: 0.7;
+}
+
+#tray > .active {
+  opacity: 1;
+}
+
+/* Brightness and Temperature keep their special styling */
+#custom-backlight {
+  color: #e5c890;
+  text-shadow: 0 0 6px rgba(229, 200, 144, 0.5);
+}
+
+#temperature {
+  color: #81c8be;
+  text-shadow: 0 0 6px rgba(129, 200, 190, 0.5);
+}
+
+#temperature.critical {
+  color: #e78284;
+  text-shadow:
+    0 0 8px rgba(231, 130, 132, 0.8),
+    0 0 12px rgba(231, 130, 132, 0.6);
+  border-image: linear-gradient(135deg,
+    rgba(231, 130, 132, 0.9) 0%,
+    rgba(234, 153, 156, 0.9) 100%
+  ) 1;
+  box-shadow:
+    0 0 20px rgba(231, 130, 132, 0.6),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}

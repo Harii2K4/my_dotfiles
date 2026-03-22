@@ -1,0 +1,51 @@
+add_newline = false
+# A minimal left prompt
+format = """ $all$directory$character"""
+# move the rest of the prompt to the right
+command_timeout = 1000
+
+[directory]
+truncation_length = 1
+truncation_symbol = '…/'
+
+
+[character]
+vicmd_symbol = "[N] >>>"
+success_symbol = '[➜](bold green)'
+
+
+[cmd_duration]
+min_time = 0
+show_milliseconds = true
+format = 'took [$duration](bold yellow)'
+
+
+[python]
+python_binary = 'python'
+
+
+[git_branch]
+format =  '[on $symbol$branch(:$remote_branch)]($style)'
+always_show_remote = true
+
+[git_status]
+conflicted = '🏳️'
+untracked = 'U'
+modified = 'M'
+renamed = 'R'
+deleted = '-'
+
+[aws]
+format = '[$symbol(profile: "$profile" )(\(region: $region\) )]($style)'
+disabled = false
+style = 'bold blue'
+symbol = " "
+
+
+[docker_context]
+disabled = true
+
+
+
+
+

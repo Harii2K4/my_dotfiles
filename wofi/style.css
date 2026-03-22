@@ -1,0 +1,160 @@
+/* ============================
+   CYBERPUNK ANIME WOFI
+   Neon Dreams × Digital Noir
+   ============================ */
+
+/* ---- Color System ---- */
+@define-color bg-main        rgba(8, 10, 16, 0.92);
+@define-color bg-alt         rgba(15, 18, 26, 0.96);
+@define-color bg-hover       rgba(28, 35, 50, 0.92);
+@define-color neon-cyan      #00FFE1;
+@define-color neon-purple    #B26BFF;
+@define-color neon-pink      #FF4EDB;
+@define-color neon-blue      #4CC9F0;
+@define-color neon-magenta   #FF006E;
+@define-color text-main      #F0F0F5;
+@define-color text-dim       #8B95A8;
+@define-color text-dimmer    #5A6478;
+
+/* ---- Window ---- */
+window {
+    background-color: @bg-main;
+    border-radius: 18px;
+    border: 2px solid rgba(0, 255, 225, 0.5);
+    font-family: JetBrainsMono Nerd Font, monospace;
+    font-size: 15px;
+    opacity: 1.0;
+    box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.6),
+        0 0 40px rgba(0, 255, 225, 0.15),
+        inset 0 0 60px rgba(178, 107, 255, 0.08);
+}
+
+/* ---- Outer Box ---- */
+#outer-box {
+    padding: 16px;
+    background-color: transparent;
+}
+
+/* ---- Input Field ---- */
+#input {
+    padding: 16px 18px;
+    margin-bottom: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    color: @neon-cyan;
+    background: linear-gradient(
+        135deg,
+        rgba(15, 18, 26, 0.98),
+        rgba(20, 25, 35, 0.98)
+    );
+    border-radius: 14px;
+    border: 2px solid rgba(0, 255, 225, 0.7);
+    box-shadow:
+        0 0 20px rgba(0, 255, 225, 0.4),
+        0 4px 15px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        inset 0 -1px 30px rgba(0, 255, 225, 0.1);
+    transition: all 0.2s ease;
+}
+
+#input:focus {
+    border-color: @neon-cyan;
+    box-shadow:
+        0 0 30px rgba(0, 255, 225, 0.6),
+        0 4px 20px rgba(0, 0, 0, 0.4),
+        inset 0 0 20px rgba(0, 255, 225, 0.15);
+}
+
+/* ---- Inner List Container ---- */
+#inner-box {
+    background-color: transparent;
+}
+
+/* ---- List Entries ---- */
+#entry {
+    padding: 12px 10px;
+    margin: 3px 0;
+    background-color: transparent;
+    border-radius: 12px;
+    border-left: 3px solid transparent;
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#entry:hover {
+    background: linear-gradient(
+        90deg,
+        rgba(178, 107, 255, 0.15),
+        rgba(0, 255, 225, 0.08)
+    );
+    border-left-color: rgba(178, 107, 255, 0.5);
+}
+
+/* ---- Entry Text ---- */
+#text {
+    padding-left: 14px;
+    color: @text-dim;
+    font-size: 14px;
+    transition: color 0.15s ease;
+}
+
+#entry:hover #text {
+    color: @text-main;
+}
+
+/* ---- Selected Entry (Active) ---- */
+#entry:selected {
+    background-color: rgba(90, 120, 180, 0.28);
+    border-left: 4px solid rgba(0, 200, 255, 0.6);
+    border-radius: 12px;
+    box-shadow:
+        0 0 15px rgba(0, 180, 255, 0.25),
+        inset 0 0 20px rgba(90, 120, 180, 0.15);
+}
+
+#entry:selected #text {
+    color: @text-main;
+    font-weight: 700;
+    text-shadow: 0 0 6px rgba(0, 200, 255, 0.3);
+}
+
+/* ---- Scroll Container ---- */
+#scroll {
+    margin-top: 8px;
+}
+
+/* ---- Scrollbar Styling ---- */
+scrollbar {
+    background-color: rgba(20, 25, 35, 0.3);
+    border-radius: 10px;
+    margin: 0 4px;
+}
+
+scrollbar slider {
+    background: linear-gradient(
+        180deg,
+        rgba(0, 255, 225, 0.5),
+        rgba(178, 107, 255, 0.5)
+    );
+    border-radius: 10px;
+    min-height: 40px;
+    box-shadow: 0 0 10px rgba(0, 255, 225, 0.4);
+}
+
+scrollbar slider:hover {
+    background: linear-gradient(
+        180deg,
+        rgba(0, 255, 225, 0.7),
+        rgba(178, 107, 255, 0.7)
+    );
+    box-shadow: 0 0 15px rgba(0, 255, 225, 0.6);
+}
+
+/* ---- No Results Message ---- */
+#message {
+    color: @neon-pink;
+    padding: 20px;
+    text-align: center;
+    font-weight: 600;
+    text-shadow: 0 0 10px rgba(255, 78, 219, 0.6);
+}
