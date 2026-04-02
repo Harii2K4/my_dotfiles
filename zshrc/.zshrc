@@ -267,6 +267,46 @@ alias ff=fzf-cda
 #completion nvm
 export NVM_DIR="$HOME/.config/nvm"
 
+__nvm_default_node_bin() {
+  local default_alias
+  local -a candidates installed_bins
+
+  if [[ -r "$NVM_DIR/alias/default" ]]; then
+    IFS= read -r default_alias < "$NVM_DIR/alias/default"
+    default_alias="${default_alias%%[[:space:]]*}"
+  fi
+
+  if [[ -n "$default_alias" ]]; then
+    if [[ -d "$NVM_DIR/versions/node/${default_alias}/bin" ]]; then
+      print -r -- "$NVM_DIR/versions/node/${default_alias}/bin"
+      return
+    fi
+
+    candidates=($NVM_DIR/versions/node/v${default_alias}*/bin(N))
+    if (( ${#candidates} )); then
+      print -r -- "${candidates[-1]}"
+      return
+    fi
+  fi
+
+  installed_bins=($NVM_DIR/versions/node/*/bin(N))
+  if (( ${#installed_bins} )); then
+    print -r -- "${installed_bins[-1]}"
+  fi
+}
+
+__nvm_set_default_node_path() {
+  local node_bin
+  node_bin="$(__nvm_default_node_bin)"
+
+  if [[ -n "$node_bin" ]]; then
+    path=("$node_bin" ${path:#$node_bin})
+    export PATH
+  fi
+}
+
+__nvm_set_default_node_path
+
 lazy_load_nvm() {
   unfunction nvm node npm npx pnpm yarn corepack 2>/dev/null
   [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
