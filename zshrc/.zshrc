@@ -1,8 +1,6 @@
+# zmodload zsh/zprof
 # If you come from bash you might have to change your $PATH.
 export PATH="$HOME/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
-NVM_DIR="$HOME/.config/nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
 
 # Path to your Oh My Zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
@@ -13,6 +11,7 @@ export BROWSER=brave
 # to know which specific one was loaded, run: echo $RANDOM_THEME
 # See https://github.com/ohmyzsh/ohmyzsh/wiki/Themes
 ZSH_THEME="robbyrussell"
+
 
 
 # Set list of themes to pick from when loading at random
@@ -46,7 +45,7 @@ DISABLE_MAGIC_FUNCTIONS="true"
 # DISABLE_AUTO_TITLE="true"
 
 # Uncomment the following line to enable command auto-correction.
- ENABLE_CORRECTION="true"
+ # ENABLE_CORRECTION="true"
 
 # Uncomment the following line to display red dots whilst waiting for completion.
 # You can also set it to another string to have that shown instead of the default red dots.
@@ -66,39 +65,15 @@ DISABLE_UNTRACKED_FILES_DIRTY="true"
 # or set a custom format using the strftime function format specifications,
 # see 'man strftime' for details.
 HIST_STAMPS="dd.mm.yyyy"
-
-#auto Suggestion
-autoload -U compinit
-compinit
-
-# 3. Carapace (data provider)
-export CARAPACE_BRIDGES='bash,fish'
-source <(carapace _carapace)
-# UI tweaks
-# zstyle ':completion:*' menu select
-# zstyle ':completion:*' format $'\e[2;37mCompleting %d\e[m'
-# zstyle ':completion:*' group-name ''
-# zstyle ':completion:*' verbose yes
-
-# fzf UI tweaks (cleaner than what you had)
+# skip_global_compinit=1
+# fzf UI tweaks
 zstyle ':fzf-tab:*' fzf-flags --height=60% --layout=reverse --border --info=inline
-# zstyle ':fzf-tab:*' show-group yes
-# zstyle ':fzf-tab:*' group-colors \
-#   $'\033[1;34m' \
-#   $'\033[1;33m' \
-#   $'\033[1;35m'
-# Switch groups (this one is actually useful now)
-# zstyle ':fzf-tab:*' switch-group ',' '.'
-
-# Would you like to use another custom folder than $ZSH/custom?
-# ZSH_CUSTOM=/path/to/new-custom-folder
-
 # Which plugins would you like to load?
 # Standard plugins can be found in $ZSH/plugins/
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(fzf-tab zsh-autosuggestions  extract  ngrok bun npm pip timer)
+plugins=(fzf-tab zsh-autosuggestions  extract  npm pip timer)
 # plugins=(zsh-autosuggestions  tmux tldr  git extract  history colorize  ngrok bun npm pip timer)
 
 source $ZSH/oh-my-zsh.sh
@@ -118,6 +93,9 @@ export ENHANCE_THEME=tokyo_night
 # else
 #   export EDITOR='nvim'
 # fi
+# 3. Carapace (data provider)
+export CARAPACE_BRIDGES='bash,fish'
+source <(carapace _carapace)
 
 # Compilation flags
 # export ARCHFLAGS="-arch $(uname -m)"
@@ -135,13 +113,14 @@ export ENHANCE_THEME=tokyo_night
 # alias ohmyzsh="mate ~/.oh-my-zsh"
 
 #fastfetch addition
-if [[ -o interactive && -z "$TMUX" ]]; then
-fastfetch
-fi
+# if [[ -o interactive && -z "$TMUX" ]]; then
+# fastfetch
+# fi
 
 #Aliases
 alias python=python3.12
 alias q=exit
+alias t=tmux
 
 
 #eza aliases
@@ -154,6 +133,24 @@ alias lt='eza --tree --git --icons --level=2'
 
 #timer format
 TIMER_PRECISION=3
+
+__timer_display_timer_precmd() {
+  if [ -n "${__timer_cmd_start_time}" ]; then
+    local cmd_end_time=$(__timer_current_time)
+    local tdiff=$((cmd_end_time - __timer_cmd_start_time))
+    unset __timer_cmd_start_time
+    if [[ -z "${TIMER_THRESHOLD}" || ${tdiff} -ge "${TIMER_THRESHOLD}" ]]; then
+      local last_cmd="${history[$((HISTCMD - 1))]%% *}"
+      if [[ "$last_cmd" != clear ]]; then
+        local tdiffstr padding_width
+        tdiffstr=$(__timer_format_duration ${tdiff})
+        padding_width=$(( COLUMNS - ${#tdiffstr} ))
+        (( padding_width < 1 )) && padding_width=1
+        printf '%*s%s\n' ${padding_width} '' "${tdiffstr}"
+      fi
+    fi
+  fi
+}
 
 #auto-suggestion settings
 
@@ -238,7 +235,7 @@ fzf-cd() {
     target=$(dirname "$target")
   fi
 
-    cd "$target"
+    z "$target"
     zle reset-prompt
 }
 zle -N fzf-cd
@@ -248,7 +245,7 @@ fzf-cda() {
   local target
 
   target=$(fd . ~ --type d --hidden --exclude .git 2>/dev/null | \
-    fzf --multi --ansi --preview '
+    fzf  --ansi --preview '
       if [ -d {} ]; then
         tree -C {} | head -200
       else
@@ -260,7 +257,7 @@ fzf-cda() {
   [[ -z "$target" ]] && return
 
 
-    cd "$target"
+    z "$target"
     zle reset-prompt
 }
 
@@ -269,8 +266,47 @@ alias ff=fzf-cda
 
 #completion nvm
 export NVM_DIR="$HOME/.config/nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+
+lazy_load_nvm() {
+  unfunction nvm node npm npx pnpm yarn corepack 2>/dev/null
+  [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+  [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+}
+
+nvm() {
+  lazy_load_nvm
+  nvm "$@"
+}
+
+node() {
+  lazy_load_nvm
+  command node "$@"
+}
+
+npm() {
+  lazy_load_nvm
+  command npm "$@"
+}
+
+npx() {
+  lazy_load_nvm
+  command npx "$@"
+}
+
+pnpm() {
+  lazy_load_nvm
+  command pnpm "$@"
+}
+
+yarn() {
+  lazy_load_nvm
+  command yarn "$@"
+}
+
+corepack() {
+  lazy_load_nvm
+  command corepack "$@"
+}
 
 #atuin
 . "$HOME/.atuin/bin/env"
@@ -279,3 +315,72 @@ export NVM_DIR="$HOME/.config/nvm"
 eval "$(atuin init zsh)"
 bindkey -M vicmd -r k
 bindkey -M vicmd k up-line-or-history
+
+
+cwt() {
+  local project_root
+  local project_name
+  local target_dir
+
+  project_root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+    echo "cwt: not inside a git repository"
+    return 1
+  }
+
+  project_name=$(basename "$project_root")
+  target_dir="$HOME/worktrees/${project_name}_wts"
+
+  if [[ -d "$target_dir" ]]; then
+    echo "cwt: directory already exists at $target_dir"
+  else
+    mkdir -p "$target_dir" || {
+      echo "cwt: failed to create $target_dir"
+      return 1
+    }
+    echo "cwt: created $target_dir"
+  fi
+
+  echo "$target_dir"
+}
+
+dwt() {
+  local project_root
+  local project_name
+  local target_dir
+
+  project_root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+    echo "dwt: not inside a git repository"
+    return 1
+  }
+
+  project_name=$(basename "$project_root")
+  target_dir="$HOME/worktrees/${project_name}_wts"
+
+  if [[ ! -d "$target_dir" ]]; then
+    echo "dwt: directory does not exist at $target_dir"
+    return 1
+  fi
+
+  rm -rf "$target_dir" || {
+    echo "dwt: failed to delete $target_dir"
+    return 1
+  }
+
+  echo "dwt: deleted $target_dir"
+}
+
+# opencode
+export PATH=/home/zora/.opencode/bin:$PATH
+#zoxide
+eval "$(zoxide init zsh)"
+
+
+# #yazi
+# function y() {
+# 	local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
+# 	command yazi "$@" --cwd-file="$tmp"
+# 	IFS= read -r -d '' cwd < "$tmp"
+# 	[ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd"
+# 	rm -f -- "$tmp"
+# }
+# zprof
