@@ -121,13 +121,18 @@ style = "compact"
 history_filter = [
 #general commands
   "^ls( .*)?$",
+  "^lla$",
+  "^la$",
   "^cd( .*)?$",
+ "^z(i|q|a|f)?\\s",
+  "^__zoxide_",
   "^clear$",
   "^pwd$",
   "^exit$",
   "^tmux$",
   "^history$",
   "^q$",
+  "^y$",
 #nvim commands
   "^nvim .zshrc$",
   "^nvim .$",
