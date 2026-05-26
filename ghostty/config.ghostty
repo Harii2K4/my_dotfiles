@@ -1,0 +1,35 @@
+# Font
+font-family = "JetBrainsMono Nerd Font"
+font-size = 14
+
+# Cursor
+cursor-color = #ace6f3
+
+# Background / Foreground
+background = #050512
+foreground = #ace6f3
+
+# Opacity (requires compositor like picom/wayland)
+background-opacity = 0.9
+
+# Normal colors
+palette = 0=#050512
+palette = 1=#E8823A
+palette = 2=#585EA0
+palette = 3=#3A6BCE
+palette = 4=#A66D88
+palette = 5=#2A9FE8
+palette = 6=#5E9BE1
+palette = 7=#ace6f3
+
+# Bright colors
+palette = 8=#78a1aa
+palette = 9=#2A519E
+palette = 10=#585EA0
+palette = 11=#3A6BCE
+palette = 12=#A66D88
+palette = 13=#2A9FE8
+palette = 14=#5E9BE1
+palette = 15=#ace6f3
+
+keybind = ctrl+shift+p=unbind
