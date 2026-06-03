@@ -1,5 +1,13 @@
 [config]
 
 [templates.Obsidian]
-input_path = '/home/zoraonice/.config/matugen/templates/obsidian_template.css'
-output_path = '/home/zoraonice/personal/notes/.obsidian/snippets/matugen_obsidian.css'
+input_path = '~/.config/matugen/templates/obsidian_template.css'
+output_path = '~/personal/notes/.obsidian/snippets/matugen_obsidian.css'
+
+
+[templates.vicinae]
+input_path = '~/.config/matugen/templates/vicinae_template.toml'
+output_path = '~/.local/share/vicinae/themes/matugen.toml'
+post_hook = 'vicinae theme set matugen'
+
+
