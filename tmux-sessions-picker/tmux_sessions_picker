@@ -15,53 +15,27 @@ SCRIPT_PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/$(basename -- "
 C_RESET='\033[0m'
 C_DIM='\033[2m'
 C_BOLD='\033[1m'
-C_CYAN='\033[38;2;137;180;250m'
-C_GREEN='\033[38;2;166;227;161m'
-C_YELLOW='\033[38;2;249;226;175m'
-C_RED='\033[38;2;243;139;168m'
-C_PURPLE='\033[38;2;203;166;247m'
-C_BORDER='\033[38;2;137;180;250m'
-ROSEWATER="#f5e0dc"
-FLAMINGO="#f2cdcd"
-PINK="#f5c2e7"
-MAUVE="#cba6f7"
-RED="#f38ba8"
-MAROON="#eba0ac"
-PEACH="#fab387"
-YELLOW="#f9e2af"
-GREEN="#a6e3a1"
-TEAL="#94e2d5"
-SKY="#89dceb"
-SAPPHIRE="#74c7ec"
-BLUE="#89b4fa"
-LAVENDER="#b4befe"
-TEXT="#cdd6f4"
-SUBTEXT1="#bac2de"
-SUBTEXT0="#a6adc8"
-OVERLAY2="#9399b2"
-OVERLAY1="#7f849c"
-OVERLAY0="#6c7086"
-SURFACE2="#585b70"
-SURFACE1="#45475a"
-SURFACE0="#313244"
-BASE="#1e1e2e"
-MANTLE="#181825"
-CRUST="#11111b"
-ANSI_TEXT='\033[38;2;205;214;244m'
-ANSI_SUBTEXT1='\033[38;2;186;194;222m'
-ANSI_SUBTEXT0='\033[38;2;166;173;200m'
-ANSI_OVERLAY2='\033[38;2;147;153;178m'
-ANSI_OVERLAY1='\033[38;2;127;132;156m'
-ANSI_BLUE='\033[38;2;137;180;250m'
-ANSI_SAPPHIRE='\033[38;2;116;199;236m'
-ANSI_MAUVE='\033[38;2;203;166;247m'
-ANSI_RED='\033[38;2;243;139;168m'
-ANSI_GREEN='\033[38;2;166;227;161m'
-ANSI_YELLOW='\033[38;2;249;226;175m'
-POPUP_STYLE='fg=#cdd6f4,bg=#11111b'
-POPUP_BORDER_STYLE='fg=#89b4fa,bg=#11111b'
-DELETE_POPUP_BORDER_STYLE='fg=#f38ba8,bg=#11111b'
-RENAME_POPUP_BORDER_STYLE='fg=#cba6f7,bg=#11111b'
+C_CYAN='\033[36m'
+C_GREEN='\033[32m'
+C_YELLOW='\033[33m'
+C_RED='\033[31m'
+C_PURPLE='\033[35m'
+C_BORDER='\033[36m'
+ANSI_TEXT='\033[97m'
+ANSI_SUBTEXT1='\033[37m'
+ANSI_SUBTEXT0='\033[90m'
+ANSI_OVERLAY2='\033[90m'
+ANSI_OVERLAY1='\033[90m'
+ANSI_BLUE='\033[34m'
+ANSI_SAPPHIRE='\033[36m'
+ANSI_MAUVE='\033[35m'
+ANSI_RED='\033[31m'
+ANSI_GREEN='\033[32m'
+ANSI_YELLOW='\033[33m'
+POPUP_STYLE='fg=cyan'
+POPUP_BORDER_STYLE='fg=cyan'
+DELETE_POPUP_BORDER_STYLE='fg=red'
+RENAME_POPUP_BORDER_STYLE='fg=magenta'
 
 # ── helpers ──────────────────────────────────────────────────
 has_tmux_server() { tmux list-sessions &>/dev/null; }
@@ -346,10 +320,9 @@ run_picker() {
     --with-nth=2.. \
     --border-label=" 󰨝  tmux sessions " \
     --border-label-pos=3 \
-    --color="bg:$CRUST,bg+:$BASE,border:$BLUE,label:$SAPPHIRE" \
-    --color="fg:$TEXT,fg+:$TEXT,hl:$SAPPHIRE,hl+:$SAPPHIRE" \
-    --color="prompt:$BLUE,pointer:$SAPPHIRE,marker:$GREEN,spinner:$BLUE" \
-    --color="header:$OVERLAY1,info:$OVERLAY2,gutter:$CRUST,separator:$SURFACE1" \
+    --color="border:cyan,label:cyan" \
+    --color="hl:cyan,hl+:cyan" \
+    --color="prompt:cyan,pointer:cyan,marker:green,spinner:cyan" \
     --prompt="  session › " \
     --pointer="▶" \
     --marker="✓" \
