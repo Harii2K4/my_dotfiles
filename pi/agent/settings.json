@@ -1,0 +1,9 @@
+{
+  "lastChangelogVersion": "0.77.0",
+  "defaultProvider": "anthropic",
+  "defaultModel": "claude-sonnet-4-5-20250929",
+  "defaultThinkingLevel": "high",
+  "theme": "terminal-colors",
+  "hideThinkingBlock": true
+}
+
