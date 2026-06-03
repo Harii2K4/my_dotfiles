@@ -1,0 +1,15 @@
+[user]
+	email = harikishan2k4@gmail.com
+	name = Harii2K4
+[core]
+    editor = nvim
+    pager = delta
+[interactive]
+    diffFilter = delta --color-only
+[delta]
+#n and N to move between diff sections
+    navigation = true
+    line-numbers = true
+    dark = true
+    side-by-side = true
+    syntax-theme = "tokyonight_night"
