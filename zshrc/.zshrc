@@ -1,7 +1,7 @@
 # If you come from bash you might have to change your $PATH.
 export PATH="$HOME/bin:$HOME/.local/bin:/usr/local/bin:/opt/nvim/bin:/opt/code/bin:$PATH"
 #completion nvm
-export NVM_DIR="$HOME/.nvm"
+export NVM_DIR="$HOME/.config/nvm"
 __nvm_default_node_bin() {
   local default_alias
   local -a candidates installed_bins
@@ -88,8 +88,6 @@ corepack() {
 
 # Path to your Oh My Zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
-#variables
-export BROWSER=brave
 # Set name of the theme to load --- if set to "random", it will
 # load a random theme each time Oh My Zsh is loaded, in which case,
 # to know which specific one was loaded, run: echo $RANDOM_THEME
