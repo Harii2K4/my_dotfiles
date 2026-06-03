@@ -1,5 +1,6 @@
 # If you come from bash you might have to change your $PATH.
-export PATH="$HOME/bin:$HOME/.local/bin:/usr/local/bin:/opt/nvim/bin:/opt/code/bin:$PATH"
+export PATH=$HOME/bin:$HOME/.local/bin:/usr/local/bin:$HOME/.cargo/env:$PATH
+
 #completion nvm
 export NVM_DIR="$HOME/.config/nvm"
 __nvm_default_node_bin() {
@@ -175,7 +176,7 @@ source <(carapace _carapace)
 export EDITOR='nvim'
 export VISUAL='nvim'
 export ENHANCE_THEME=tokyo_night
-export BAT_THEME=tokyonight_night
+export BAT_THEME="ansi"
 # Preferred editor for local and remote sessions
 # if [[ -n $SSH_CONNECTION ]]; then
 #   export EDITOR='vim'
@@ -183,38 +184,19 @@ export BAT_THEME=tokyonight_night
 #   export EDITOR='nvim'
 # fi
 
-# Compilation flags
-# export ARCHFLAGS="-arch $(uname -m)"
-
-# Set personal aliases, overriding those provided by Oh My Zsh libs,
-# plugins, and themes. Aliases can be placed here, though Oh My Zsh
-# users are encouraged to define aliases within a top-level file in
-# the $ZSH_CUSTOM folder, with .zsh extension. Examples:
-# - $ZSH_CUSTOM/aliases.zsh
-# - $ZSH_CUSTOM/macos.zsh
-# For a full list of active aliases, run `alias`.
-#
-# Example aliases
-# alias zshconfig="mate ~/.zshrc"
-# alias ohmyzsh="mate ~/.oh-my-zsh"
-
 #fastfetch addition
 if [[ -o interactive && -z "$TMUX" ]]; then
 fastfetch
 fi
 
 #Aliases
-alias python=python3.12
+# alias python=python3.12
 alias q=exit
-alias fd=fdfind
-alias bat=batcat
 alias t=tmux
-alias z=__zoxide_z
 alias n="nvim ."
 
 #github cli
 alias ghrp='gh repo create --source=. --private --remote=origin --push'
-
 
 
 #eza aliases
@@ -290,26 +272,40 @@ function zle-line-init {
 zle -N zle-line-init
 
 zstyle ':fzf-tab:*' fzf-flags \
---color=fg:#c0caf5,bg:-1,hl:#bb9af7,fg+:#e0af68,bg+:#1a1b26,hl+:#7dcfff,info:#7aa2f7,prompt:#e0af68,pointer:#e0af68,marker:#9ece6a,spinner:#9ece6a,header:#565f89,border:#3A6BCE,label:#e0af68 \
+--color=bg:-1,bg+:-1 \
+--color=fg:7,fg+:15 \
+--color=hl:4,hl+:12 \
+--color=prompt:3,pointer:3,label:3 \
+--color=marker:2,spinner:2 \
+--color=info:5,header:8,border:4 \
 --border=rounded
 
 #cli tools:
-export FZF_DEFAULT_OPTS="--color=fg:#c0caf5,bg:-1,hl:#bb9af7,fg+:#e0af68,bg+:#1a1b26,hl+:#7dcfff,info:#7aa2f7,prompt:#e0af68,pointer:#e0af68,marker:#9ece6a,spinner:#9ece6a,header:#565f89,border:#3A6BCE,label:#e0af68 --border=rounded"
+export FZF_DEFAULT_OPTS=" \
+--color=bg:-1,bg+:-1 \
+--color=fg:7,fg+:15 \
+--color=hl:4,hl+:12 \
+--color=prompt:3,pointer:3,label:3 \
+--color=marker:2,spinner:2 \
+--color=info:5,header:8,border:4 \
+--border=rounded"
+# export FZF_DEFAULT_OPTS="--color=fg:#c0caf5,bg:-1,hl:#bb9af7,fg+:#e0af68,bg+:#1a1b26,hl+:#7dcfff,info:#7aa2f7,prompt:#e0af68,pointer:#e0af68,marker:#9ece6a,spinner:#9ece6a,header:#565f89,border:#3A6BCE,label:#e0af68 --border=rounded"
 #adding the completions ctrl+t
-[ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
-export FZF_DEFAULT_COMMAND="fdfind --hidden --strip-cwd-prefix --exclude .git"
+# Use modern fzf shell integration
+source <(fzf --zsh)
+export FZF_DEFAULT_COMMAND="fd --hidden --strip-cwd-prefix --exclude .git"
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
-export FZF_ALT_C_COMMAND="fdfind --type=d --hidden --strip-cwd-prefix --exclude .git"
+export FZF_ALT_C_COMMAND="fd --type=d --hidden --strip-cwd-prefix --exclude .git"
 
 # preview for ctrl+t
-show_file_or_dir_preview="if [ -d {} ]; then eza --tree --color=always {} | head -200; else batcat -n --color=always --line-range :500 {}; fi"
+show_file_or_dir_preview="if [ -d {} ]; then eza --tree --color=always {} | head -200; else bat -n --color=always --line-range :500 {}; fi"
 
 export FZF_CTRL_T_OPTS="--preview '$show_file_or_dir_preview'"
 
 # Search files/dirs from ~ with Alt+F
 fzf-home-widget() {
   local selected
-  selected=$(fdfind --hidden --exclude .git . ~ | \
+  selected=$(fd --hidden --exclude .git . ~ | \
     fzf --preview "$show_file_or_dir_preview" \
         --prompt "~ › ")
   if [[ -n "$selected" ]]; then
@@ -399,21 +395,6 @@ dwt() {
 
 
 #github cli commands
-#clone the repo
-# ghrc() {
-#   local repo
-#   repo=$(gh repo list --json nameWithOwner,visibility,description \
-#     -q '.[] | [.nameWithOwner, .visibility] | @tsv' | \
-#     column -t -s $'\t' | \
-#     fzf --preview $'gh repo view {1} --json description -q .description' \
-#         --preview-window=right:40%:wrap | \
-#     awk '{print $1}')
-#   if [[ -z "$repo" ]]; then
-#     echo "No repo chosen"
-#     return 1
-#   fi
-#   gh repo clone "$repo"
-# }
 ghrc() {
   local repo
   repo=$(gh repo list --limit 100 --json nameWithOwner,visibility,description \
@@ -444,4 +425,5 @@ eval "$(zoxide init zsh)"
 
 # opencode
 export PATH=/home/zoraonice/.opencode/bin:$PATH
+
 
