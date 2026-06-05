@@ -10,4 +10,12 @@ input_path = '~/.config/matugen/templates/vicinae_template.toml'
 output_path = '~/.local/share/vicinae/themes/matugen.toml'
 post_hook = 'vicinae theme set matugen'
 
+[templates.ghdash]
+input_path = '~/.config/matugen/templates/ghdash_template.yml'
+output_path = '~/.config/gh-dash/config.yml'
+
+[templates.hyprland]
+input_path = '~/.config/matugen/templates/hyprland_template.lua'
+output_path = '~/.config/hypr/dms/colors.lua'
+post_hook = 'hyprctl reload'
 
