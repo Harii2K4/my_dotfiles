@@ -23,3 +23,8 @@ post_hook = 'hyprctl reload'
 input_path = '~/.config/matugen/templates/spotify_template.ini'
 output_path = '/home/zoraonice/.config/spicetify/Themes/Comfy/color.ini'
 post_hook = 'spicetify apply'
+
+[templates.rofi]
+input_path = '~/.config/matugen/templates/rofi_template.rasi'
+output_path = '~/.config/rofi/colors.rasi'
+
