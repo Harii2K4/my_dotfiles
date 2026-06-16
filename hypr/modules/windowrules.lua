@@ -1,4 +1,4 @@
-local opacity = "0.85 0.8 override"
+local opacity = "0.8 0.7 override"
 local fileManager = "org.gnome.Nautilus"
 
 hl.window_rule({

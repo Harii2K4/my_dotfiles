@@ -8,6 +8,16 @@ hl.layer_rule({
     animation = "slide up",
 
 })
+hl.layer_rule({
+    match = {
+        namespace = "rofi",
+    },
+    dim_around = true,
+    ignore_alpha = 0.5,
+    animation = "slide up",
+    -- animation = "popin 40%",
+
+})
 -- no animation on ss(grimp and slurp)
 hl.layer_rule({
     match = {

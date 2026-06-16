@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 dir="$HOME/.config/rofi/"
+hypr_dir="$HOME/.config/hypr/scripts/"
 theme='keymap_lookup'
 
 ## Run
-python getkeymap_hyprland.py|rofi \
+python ${hypr_dir}/getkeymap_hyprland.py|rofi \
     -dmenu -i \
     -theme ${dir}/${theme}.rasi
+
