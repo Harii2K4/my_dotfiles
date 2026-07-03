@@ -33,6 +33,9 @@ hl.bind(mainMod .. "+Return", hl.dsp.exec_cmd("dms ipc call bar toggle name 'Mai
 -- Window Management Bindings
 hl.bind(mainMod .. "+Q", hl.dsp.window.close(), { description = "Close the current window" })
 hl.bind(mainMod .. "+F", hl.dsp.window.float(), { description = "Float the current window" })
+hl.bind(mainMod .. "+SHIFT+O", hl.dsp.window.set_prop({ window = "active", prop = "opaque", value = "toggle", }),
+    { description = "Toggle Opacity of curr window" })
+
 --removes the stretching of windows an sets them to pseudo-tiling
 hl.bind(mainMod .. "+P", hl.dsp.window.pseudo(), { description = "Set the current window to pseudo-tiling" })
 hl.bind(mainMod .. "+C", hl.dsp.window.center(), { description = "Center the current window when floating" })
