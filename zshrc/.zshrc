@@ -190,10 +190,12 @@ fastfetch
 fi
 
 #Aliases
-# alias python=python3.12
+alias python=python3.12
 alias q=exit
 alias t=tmux
 alias n="nvim ."
+alias gl="git log --decorate --parents --graph "
+alias code="vscodium"
 
 #github cli
 alias ghrp='gh repo create --source=. --private --remote=origin --push'
@@ -427,3 +429,10 @@ eval "$(zoxide init zsh)"
 export PATH=/home/zoraonice/.opencode/bin:$PATH
 
 
+
+# bun completions
+[ -s "/home/zoraonice/.bun/_bun" ] && source "/home/zoraonice/.bun/_bun"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
