@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=LocalSend
+GenericName=File Sharing
+Comment=Share files securely with nearby devices
+Exec=/home/zora/.local/bin/localsend
+Icon=/home/zora/Applications/Localsend/localsend.png
+Terminal=false
+StartupNotify=true
+Categories=Network;FileTransfer;
+Keywords=Share;Files;LAN;WiFi;Transfer;
+

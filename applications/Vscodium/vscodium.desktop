@@ -1,0 +1,17 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=VSCodium
+GenericName=Code Editor
+Comment=Code Editing. Redefined.
+Exec=/home/username/.local/bin/vscodium %F
+Icon=/home/username/Applications/Vscodium/vscodium.png
+Terminal=false
+StartupNotify=true
+StartupWMClass=codium
+Categories=Development;IDE;TextEditor;
+MimeType=text/plain;inode/directory;
+Keywords=Code;Editor;IDE;
+Actions=new-window;
+
+
