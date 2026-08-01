@@ -1,0 +1,33 @@
+# Font Configuration
+font-size = 15
+
+# Window Configuration
+window-decoration = false
+window-padding-x = 12
+window-padding-y = 12
+background-opacity = 1.0
+background-blur-radius = 32
+
+# Cursor Configuration
+cursor-style = block
+cursor-style-blink = true
+
+
+# Terminal features
+mouse-hide-while-typing = true
+confirm-close-surface = false
+
+keybind = ctrl+t=unbind
+
+# Tab configuration
+gtk-titlebar = false
+
+# Shell integration
+shell-integration = detect
+shell-integration-features = cursor,sudo,title,no-cursor
+
+# Rando stuff
+gtk-single-instance = true
+
+theme = tokyonight
+
