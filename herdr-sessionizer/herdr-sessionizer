@@ -1,0 +1,287 @@
+#!/usr/bin/env bash
+
+set -o pipefail
+
+VERSION="0.1.0"
+CONFIG_FILE_NAME="herdr-sessionizer.conf"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/herdr-sessionizer"
+CONFIG_FILE="$CONFIG_DIR/$CONFIG_FILE_NAME"
+
+# Configuration is shell syntax so search paths can use $HOME and arrays.
+[[ -f "$CONFIG_FILE" ]] && source "$CONFIG_FILE"
+[[ -f "./$CONFIG_FILE_NAME" ]] && source "./$CONFIG_FILE_NAME"
+
+usage() {
+    cat <<'EOF'
+Usage: herdr-sessionizer [OPTIONS] [PATH|WORKSPACE]
+
+Pick an existing Herdr workspace or a project directory with fzf. Existing
+workspaces are focused; directories are opened as focused workspaces.
+
+Arguments:
+  PATH                 Open (or reuse) a workspace rooted at PATH
+  WORKSPACE            Focus an exact workspace ID or label
+
+Options:
+      --init-config    Create ~/.config/herdr-sessionizer/herdr-sessionizer.conf
+      --force          Overwrite the config when used with --init-config
+  -l, --list           Print the choices without starting fzf
+  -h, --help           Display this help message
+  -v, --version        Display the version
+EOF
+}
+
+die() {
+    printf 'herdr-sessionizer: %s\n' "$*" >&2
+    exit 1
+}
+
+need_command() {
+    command -v "$1" >/dev/null 2>&1 || die "$1 is required but was not found in PATH"
+}
+
+list_only=false
+init_config=false
+force_config=false
+query=""
+
+while (($# > 0)); do
+    case "$1" in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        -v|--version)
+            printf 'herdr-sessionizer %s\n' "$VERSION"
+            exit 0
+            ;;
+        -l|--list)
+            list_only=true
+            ;;
+        --init-config)
+            init_config=true
+            ;;
+        --force)
+            force_config=true
+            ;;
+        --)
+            shift
+            (($# <= 1)) || die "only one PATH or WORKSPACE argument is supported"
+            query="${1:-}"
+            break
+            ;;
+        -*)
+            die "unknown option: $1"
+            ;;
+        *)
+            [[ -z "$query" ]] || die "only one PATH or WORKSPACE argument is supported"
+            query="$1"
+            ;;
+    esac
+    shift
+done
+
+write_default_config() {
+    if [[ -e "$CONFIG_FILE" && "$force_config" != true ]]; then
+        die "$CONFIG_FILE already exists (use --init-config --force to replace it)"
+    fi
+
+    mkdir -p "$CONFIG_DIR" || die "could not create $CONFIG_DIR"
+    umask 077
+    cat >"$CONFIG_FILE" <<'EOF'
+# herdr-sessionizer configuration
+# This file is sourced by Bash, so shell variables and $HOME are supported.
+
+# Override the default search roots. When this is set, no default roots are
+# searched. Add :N to a path to override the depth for that path.
+TS_SEARCH_PATHS=("$HOME/personal" "$HOME/worktrees")
+
+# Add roots without replacing TS_SEARCH_PATHS (or the built-in defaults when
+# TS_SEARCH_PATHS is not set).
+# TS_EXTRA_SEARCH_PATHS=("$HOME/Git:3" "$HOME/.config:2")
+
+# Default depth for roots without a :N suffix.
+TS_MAX_DEPTH=2
+
+# The original tmux session-command setting may remain in a migrated config,
+# but it is not used when selecting or creating Herdr workspaces.
+# TS_SESSION_COMMANDS=("lazygit" "pi ." "yazi" "nu" "codium ." "zed .")
+EOF
+    printf 'Created %s\n' "$CONFIG_FILE"
+}
+
+if [[ "$init_config" == true ]]; then
+    [[ -z "$query" && "$list_only" == false ]] ||
+        die "--init-config cannot be combined with a path, workspace, or --list"
+    write_default_config
+    exit 0
+fi
+
+[[ "$force_config" == false ]] || die "--force is only valid with --init-config"
+
+need_command herdr
+need_command jq
+if [[ "$list_only" != true && -z "$query" ]]; then
+    need_command fzf
+fi
+
+workspace_json=$(herdr workspace list) ||
+    die "could not contact Herdr; run this from a Herdr pane or start Herdr first"
+
+# Machine-readable rows: kind, target, label, cwd. Tabs/newlines in display
+# values are collapsed because fzf uses tabs as the field delimiter.
+workspace_rows() {
+    jq -r '
+        (.result.workspaces // .workspaces // [])[]
+        | [
+            "workspace",
+            .workspace_id,
+            ("[HERDR] " + ((.label // .workspace_id) | gsub("[\\t\\r\\n]"; " "))),
+            ((.cwd // "") | gsub("[\\t\\r\\n]"; " "))
+          ]
+        | @tsv
+    ' <<<"$workspace_json"
+}
+
+picker_workspace_rows() {
+    if [[ -n "${HERDR_WORKSPACE_ID:-}" ]]; then
+        workspace_rows | awk -F '\t' -v current="$HERDR_WORKSPACE_ID" '$2 != current'
+    else
+        workspace_rows
+    fi
+}
+
+# Accept the tmux-sessionizer variable names so an existing search
+# configuration can be copied over unchanged. HS_* takes precedence when both
+# forms are present.
+if [[ -z "${HS_SEARCH_PATHS+x}" && -n "${TS_SEARCH_PATHS+x}" ]]; then
+    HS_SEARCH_PATHS=("${TS_SEARCH_PATHS[@]}")
+fi
+if [[ -z "${HS_EXTRA_SEARCH_PATHS+x}" && -n "${TS_EXTRA_SEARCH_PATHS+x}" ]]; then
+    HS_EXTRA_SEARCH_PATHS=("${TS_EXTRA_SEARCH_PATHS[@]}")
+fi
+if [[ -z "${HS_MAX_DEPTH+x}" && -n "${TS_MAX_DEPTH+x}" ]]; then
+    HS_MAX_DEPTH="$TS_MAX_DEPTH"
+fi
+
+if [[ ${#HS_SEARCH_PATHS[@]} -eq 0 ]]; then
+    HS_SEARCH_PATHS=("$HOME" "$HOME/personal" "$HOME/projects" "$HOME/src")
+fi
+if [[ ${#HS_EXTRA_SEARCH_PATHS[@]} -gt 0 ]]; then
+    HS_SEARCH_PATHS+=("${HS_EXTRA_SEARCH_PATHS[@]}")
+fi
+
+directory_paths() {
+    local entry path depth
+    for entry in "${HS_SEARCH_PATHS[@]}"; do
+        depth="${HS_MAX_DEPTH:-1}"
+        path="$entry"
+        if [[ "$entry" =~ ^(.+):([0-9]+)$ ]]; then
+            path="${BASH_REMATCH[1]}"
+            depth="${BASH_REMATCH[2]}"
+        fi
+
+        [[ -d "$path" ]] || continue
+        find "$path" -mindepth 1 -maxdepth "$depth" \
+            -path '*/.git' -prune -o -type d -print
+    done | LC_ALL=C sort -u
+}
+
+directory_rows() {
+    local path label
+    while IFS= read -r path; do
+        [[ -n "$path" ]] || continue
+        label=$(basename "$path")
+        label=${label//$'\t'/ }
+        printf 'directory\t%s\t[DIR] %s\t%s\n' "$path" "$label" "$path"
+    done < <(directory_paths)
+}
+
+all_rows() {
+    picker_workspace_rows
+    directory_rows
+}
+
+if [[ "$list_only" == true ]]; then
+    all_rows | cut -f3-
+    exit 0
+fi
+
+canonical_dir() {
+    (cd -P -- "$1" 2>/dev/null && pwd)
+}
+
+focus_workspace() {
+    herdr workspace focus "$1" >/dev/null || die "failed to focus workspace $1"
+}
+
+workspace_id_for_dir() {
+    local wanted candidate candidate_cwd candidate_id pane_json
+    wanted=$(canonical_dir "$1") || return 1
+    while IFS= read -r candidate_id; do
+        pane_json=$(herdr pane list --workspace "$candidate_id" 2>/dev/null) || continue
+        while IFS= read -r candidate_cwd; do
+            [[ -n "$candidate_cwd" ]] || continue
+            candidate=$(canonical_dir "$candidate_cwd") || continue
+            if [[ "$candidate" == "$wanted" ]]; then
+                printf '%s\n' "$candidate_id"
+                return 0
+            fi
+        done < <(jq -r '
+            (.result.panes // .panes // [])[]
+            | .cwd, .foreground_cwd
+            | select(type == "string")
+        ' <<<"$pane_json")
+    done < <(jq -r '(.result.workspaces // .workspaces // [])[].workspace_id' \
+        <<<"$workspace_json")
+    return 1
+}
+
+open_directory() {
+    local path id label
+    path=$(canonical_dir "$1") || die "directory does not exist: $1"
+    if id=$(workspace_id_for_dir "$path"); then
+        focus_workspace "$id"
+        return
+    fi
+
+    label=$(basename "$path")
+    herdr workspace create --cwd "$path" --label "$label" --focus >/dev/null ||
+        die "failed to create a workspace for $path"
+}
+
+if [[ -n "$query" ]]; then
+    if [[ -d "$query" ]]; then
+        open_directory "$query"
+        exit 0
+    fi
+
+    match=$(workspace_rows | awk -F '\t' -v value="$query" \
+        '!found && ($2 == value || substr($3, 9) == value) { print; found=1 }')
+    [[ -n "$match" ]] || die "no directory, workspace ID, or exact workspace label matched: $query"
+    IFS=$'\t' read -r _ target _ _ <<<"$match"
+    focus_workspace "$target"
+    exit 0
+fi
+
+fzf_args=(
+    --delimiter=$'\t'
+    --with-nth=3,4
+    --prompt='Herdr workspace> '
+    --height="${HS_FZF_HEIGHT:-80%}"
+    --layout=reverse
+    --border
+)
+if [[ ${#HS_FZF_OPTS[@]} -gt 0 ]]; then
+    fzf_args+=("${HS_FZF_OPTS[@]}")
+fi
+
+selected=$({ all_rows 2>/dev/null || true; } | fzf "${fzf_args[@]}") || exit 0
+[[ -n "$selected" ]] || exit 0
+
+IFS=$'\t' read -r kind target _ _ <<<"$selected"
+case "$kind" in
+    workspace) focus_workspace "$target" ;;
+    directory) open_directory "$target" ;;
+    *) die "fzf returned an invalid selection" ;;
+esac
