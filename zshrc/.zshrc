@@ -342,59 +342,6 @@ zle -N cd_prev_dir
 bindkey "^[p" cd_prev_dir   # Alt+p
 
 #worktrees
-#worktrees
-cwt() {
-  local project_root
-  local project_name
-  local target_dir
-
-  project_root=$(git rev-parse --show-toplevel 2>/dev/null) || {
-    echo "cwt: not inside a git repository"
-    return 1
-  }
-
-  project_name=$(basename "$project_root")
-  target_dir="$HOME/worktrees/${project_name}_wts"
-
-  if [[ -d "$target_dir" ]]; then
-    echo "cwt: directory already exists at $target_dir"
-  else
-    mkdir -p "$target_dir" || {
-      echo "cwt: failed to create $target_dir"
-      return 1
-    }
-    echo "cwt: created $target_dir"
-  fi
-
-  echo "$target_dir"
-}
-
-dwt() {
-  local project_root
-  local project_name
-  local target_dir
-
-  project_root=$(git rev-parse --show-toplevel 2>/dev/null) || {
-    echo "dwt: not inside a git repository"
-    return 1
-  }
-
-  project_name=$(basename "$project_root")
-  target_dir="$HOME/worktrees/${project_name}_wts"
-
-  if [[ ! -d "$target_dir" ]]; then
-    echo "dwt: directory does not exist at $target_dir"
-    return 1
-  fi
-
-  rm -rf "$target_dir" || {
-    echo "dwt: failed to delete $target_dir"
-    return 1
-  }
-
-  echo "dwt: deleted $target_dir"
-}
-
 
 #github cli commands
 ghrc() {
