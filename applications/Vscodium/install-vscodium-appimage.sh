@@ -1,66 +1,72 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Fill this in before running the script.
+# Paste the official VSCodium AppImage URL here.
 APPIMAGE_URL=""
 
-INSTALL_DIR="/home/zora/Applications/Vscodium"
-APPIMAGE_NAME="vscodium"
+INSTALL_DIR="${HOME}/Applications/Vscodium"
+APPIMAGE_NAME="VSCodium.AppImage"
 APPIMAGE_PATH="${INSTALL_DIR}/${APPIMAGE_NAME}"
+
 BIN_DIR="${HOME}/.local/bin"
 BIN_LINK="${BIN_DIR}/vscodium"
 ICON_PATH="${INSTALL_DIR}/vscodium.png"
-EXTRACT_DIR="${INSTALL_DIR}/squashfs-root"
 
 if [[ -z "${APPIMAGE_URL}" ]]; then
-  echo "APPIMAGE_URL is blank. Edit this script and paste the VSCodium AppImage curl URL first." >&2
+  echo "APPIMAGE_URL is blank. Paste the official VSCodium AppImage URL." >&2
   exit 1
 fi
 
 mkdir -p "${INSTALL_DIR}" "${BIN_DIR}"
 
 tmp_dir="$(mktemp -d "${INSTALL_DIR}/.install-tmp.XXXXXX")"
+
 cleanup() {
   rm -rf "${tmp_dir}"
 }
 trap cleanup EXIT
 
 tmp_appimage="${tmp_dir}/${APPIMAGE_NAME}"
+tmp_extract="${tmp_dir}/squashfs-root"
 
 echo "Downloading VSCodium AppImage..."
-curl -L --fail --show-error "${APPIMAGE_URL}" -o "${tmp_appimage}"
+curl \
+  --location \
+  --fail \
+  --show-error \
+  --silent \
+  --retry 3 \
+  --output "${tmp_appimage}" \
+  "${APPIMAGE_URL}"
+
 chmod 755 "${tmp_appimage}"
 
-echo "Installing AppImage to ${APPIMAGE_PATH}..."
-mv -f "${tmp_appimage}" "${APPIMAGE_PATH}"
-
-echo "Creating symlink at ${BIN_LINK}..."
-ln -sfn "${APPIMAGE_PATH}" "${BIN_LINK}"
-
-echo "Extracting AppImage..."
-(
-  cd "${tmp_dir}"
-  "${APPIMAGE_PATH}" --appimage-extract >/dev/null
-)
-
-if [[ ! -d "${tmp_dir}/squashfs-root" ]]; then
-  echo "AppImage extraction failed: squashfs-root was not created." >&2
+# Catch common cases where an HTML page was downloaded instead.
+if ! file "${tmp_appimage}" | grep -qE 'ELF|AppImage'; then
+  echo "Downloaded file does not appear to be an AppImage executable:" >&2
+  file "${tmp_appimage}" >&2
   exit 1
 fi
 
-echo "Updating extracted AppImage folder..."
-rm -rf "${EXTRACT_DIR}"
-mv "${tmp_dir}/squashfs-root" "${EXTRACT_DIR}"
+echo "Testing and extracting downloaded AppImage..."
+(
+  cd "${tmp_dir}"
+  "${tmp_appimage}" --appimage-extract >/dev/null
+)
 
-echo "Copying logo to ${ICON_PATH}..."
+if [[ ! -d "${tmp_extract}" ]]; then
+  echo "AppImage extraction failed." >&2
+  exit 1
+fi
+
 icon_source=""
 for candidate in \
-  "${EXTRACT_DIR}/usr/share/icons/hicolor/512x512/apps/vscodium.png" \
-  "${EXTRACT_DIR}/usr/share/icons/hicolor/256x256/apps/vscodium.png" \
-  "${EXTRACT_DIR}/usr/share/icons/hicolor/128x128/apps/vscodium.png" \
-  "${EXTRACT_DIR}/usr/share/codium/resources/app/resources/linux/code.png" \
-  "${EXTRACT_DIR}/vscodium.png" \
-  "${EXTRACT_DIR}/.DirIcon"; do
+  "${tmp_extract}/usr/share/icons/hicolor/512x512/apps/vscodium.png" \
+  "${tmp_extract}/usr/share/icons/hicolor/256x256/apps/vscodium.png" \
+  "${tmp_extract}/usr/share/icons/hicolor/128x128/apps/vscodium.png" \
+  "${tmp_extract}/usr/share/codium/resources/app/resources/linux/code.png" \
+  "${tmp_extract}/vscodium.png" \
+  "${tmp_extract}/.DirIcon"; do
   if [[ -f "${candidate}" ]]; then
     icon_source="${candidate}"
     break
@@ -68,16 +74,25 @@ for candidate in \
 done
 
 if [[ -z "${icon_source}" ]]; then
-  echo "Could not find a VSCodium logo in the extracted AppImage." >&2
+  echo "Could not find a VSCodium icon in the AppImage." >&2
   exit 1
 fi
 
-cp -f "${icon_source}" "${ICON_PATH}"
+echo "Installing AppImage..."
+mv -f "${tmp_appimage}" "${APPIMAGE_PATH}"
+chmod 755 "${APPIMAGE_PATH}"
 
-echo "Removing extracted AppImage folder..."
-rm -rf "${EXTRACT_DIR}"
+echo "Installing icon..."
+cp -fL "${icon_source}" "${ICON_PATH}"
 
-echo "Done."
+echo "Creating command symlink..."
+ln -sfn "${APPIMAGE_PATH}" "${BIN_LINK}"
+
+echo
+echo "Installed successfully."
 echo "AppImage: ${APPIMAGE_PATH}"
-echo "Symlink:  ${BIN_LINK} -> ${APPIMAGE_PATH}"
-echo "Logo:     ${ICON_PATH}"
+echo "Command:  ${BIN_LINK}"
+echo "Icon:     ${ICON_PATH}"
+echo
+echo "Version:"
+"${APPIMAGE_PATH}" --version || true
