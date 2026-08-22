@@ -51,5 +51,5 @@ hl.animation({ leaf = "fadeDpms", enabled = true, speed = 4, bezier = "smoothIn"
 hl.animation({ leaf = "fadeLayers", enabled = true, speed = 3, bezier = "softSnap" })
 
 --Workspaces
-hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "overshot", style = "slidefade 30%" })
-hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 5, bezier = "overshot", style = "slidefadevert 30%" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 8, bezier = "overshot", style = "slidefade 30%" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 8, bezier = "overshot", style = "slidefadevert 30%" })
