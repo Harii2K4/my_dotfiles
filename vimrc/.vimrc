@@ -581,3 +581,5 @@ augroup yank_group
     autocmd!
     autocmd TextYankPost * call <SID>HighlightYank()
 augroup END
+
+runtime ftplugin/man.vim
