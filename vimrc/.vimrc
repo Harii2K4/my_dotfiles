@@ -583,3 +583,16 @@ augroup yank_group
 augroup END
 
 runtime ftplugin/man.vim
+
+if executable('rg')
+  set grepprg=rg\ --vimgrep\ --smart-case
+  set grepformat=%f:%l:%c:%m
+endif
+
+
+
+map <M-n> :cnext<cr>
+map <M-p> :cprev<cr>
+
+cnoremap <C-k> <C-\>egetcmdline()[:getcmdpos()-2]<CR>
+
