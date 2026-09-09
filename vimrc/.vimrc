@@ -596,3 +596,7 @@ map <M-p> :cprev<cr>
 
 cnoremap <C-k> <C-\>egetcmdline()[:getcmdpos()-2]<CR>
 
+xnoremap <leader>p "_dP
+nmap  <leader>d "_d
+vmap  <leader>d "_d
+
