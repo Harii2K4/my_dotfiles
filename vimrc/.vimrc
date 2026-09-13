@@ -600,3 +600,10 @@ xnoremap <leader>p "_dP
 nmap  <leader>d "_d
 vmap  <leader>d "_d
 
+" fzf binds
+nmap  <leader>pf :Files<cr>
+nmap  <leader>ps :Rg<cr>
+
+" let $FZF_DEFAULT_OPTS = '--bind ctrl-a:select-all,ctrl-d:deselect-all'
+let $FZF_DEFAULT_OPTS = '--bind ctrl-a:select-all,ctrl-d:deselect-all --color=16'
+
