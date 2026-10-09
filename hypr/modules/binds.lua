@@ -39,7 +39,7 @@ hl.bind(mainMod .. "+SHIFT+O", hl.dsp.window.set_prop({ window = "active", prop 
 --removes the stretching of windows an sets them to pseudo-tiling
 hl.bind(mainMod .. "+P", hl.dsp.window.pseudo(), { description = "Set the current window to pseudo-tiling" })
 hl.bind(mainMod .. "+C", hl.dsp.window.center(), { description = "Center the current window when floating" })
-hl.bind(mainMod .. "+M", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }),
+hl.bind("CTRL+Return", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }),
     { description = "Toggle maximize the current window" })
 hl.bind(mainMod .. "+ Tab", function()
     hl.dispatch(hl.dsp.window.cycle_next({ floating = true })) -- Cycle to the next window
