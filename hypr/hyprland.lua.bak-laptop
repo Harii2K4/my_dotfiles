@@ -1,0 +1,82 @@
+-- start apps on startup
+hl.on("hyprland.start", function()
+    hl.exec_cmd("systemctl --user start hyprland-session.target")
+    hl.exec_cmd("dbus-update-activation-environment --systemd --all")
+    hl.exec_cmd("vicinae server")
+    -- hl.exec_cmd("hypridle")
+end)
+
+-- monitor settings for hyprland
+-- true if the HDMI cable is plugged in (card number can change between boots)
+local function hdmi_connected()
+    for _, card in ipairs({ "card0", "card1", "card2" }) do
+        local f = io.open("/sys/class/drm/" .. card .. "-HDMI-A-1/status", "r")
+        if f then
+            local status = f:read("l")
+            f:close()
+            if status == "connected" then return true end
+        end
+    end
+    return false
+end
+
+-- laptop screen: off when the Dell is plugged in, on otherwise
+hl.monitor(
+    {
+        output = "eDP-1",
+        mode = "preferred",
+        position = "auto",
+        scale = "auto",
+        disabled = hdmi_connected(),
+    }
+
+)
+
+-- re-run this config when a monitor is plugged in or unplugged
+local function on_hotplug(mon)
+    if mon and mon.name == "eDP-1" then return end -- ignore our own enable/disable
+    hl.exec_cmd("hyprctl reload")
+end
+hl.on("monitor.added", on_hotplug)
+hl.on("monitor.removed", on_hotplug)
+hl.monitor(
+    {
+        output = "HDMI-A-1",
+        mode = "3840x2160@60",
+        position = "auto-right",
+        scale = 1.5,
+    }
+
+)
+hl.config({
+    input = {
+        kb_options = "caps:escape",
+        touchpad = {
+            disable_while_typing = true,
+            natural_scroll = true,
+        },
+        touchdevice = {
+            enabled = false
+        }
+
+    },
+    misc = {
+        disable_hyprland_logo = true,
+        disable_splash_rendering = true
+    },
+    xwayland = {
+        force_zero_scaling = true
+    },
+    cursor = {
+        default_monitor = "HDMI-A-1",
+    }
+
+})
+require("modules.colors")
+require("modules.layouts")
+require("modules.binds")
+require("modules.workspacerules")
+require("modules.windowrules")
+require("modules.layerrules")
+require("modules.env")
+require("modules.effects")
