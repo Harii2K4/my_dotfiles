@@ -107,6 +107,9 @@ hl.bind("XF86AudioMute", hl.dsp.exec_cmd(" wpctl set-mute @DEFAULT_AUDIO_SINK@ t
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(" wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(" brightnessctl -e4 -n2 set 5%+"))
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(" brightnessctl -e4 -n2 set 5%-"))
+hl.bind(mainMod .. "+equal", hl.dsp.exec_cmd("ddcutil --noverify setvcp 10 + 10"), { description = "Dell brightness up" })
+hl.bind(mainMod .. "+minus", hl.dsp.exec_cmd("ddcutil --noverify setvcp 10 - 10"),
+    { description = "Dell brightness down" })
 
 --For playerctl
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"))
