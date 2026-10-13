@@ -2,6 +2,20 @@ local opacity = "0.8 0.7 override"
 local fileManager = "org.gnome.Nautilus"
 
 hl.window_rule({
+    name = "workspace-7-float",
+    match = {
+        workspace = "7",
+    },
+    float = true,
+    fullscreen = false,
+    center = true,
+    size = { "(monitor_w*0.5)", "(monitor_h*0.5)" }
+
+
+})
+
+
+hl.window_rule({
     name = "float-file-pickers",
     match = {
         title = "^(Open File|Open|Save|Save as|Export|Import|Choose File|Rename)",
