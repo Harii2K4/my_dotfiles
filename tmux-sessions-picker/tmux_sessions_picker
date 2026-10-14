@@ -1,69 +1,68 @@
 #!/usr/bin/env bash
 # ╔══════════════════════════════════════════════════════════╗
-# ║           tmux-sessionizer  ·  fzf-powered picker        ║
+# ║          tmux session picker  ·  fzf-powered             ║
 # ╚══════════════════════════════════════════════════════════╝
-# Dependencies: tmux, fzf
-# Usage: bind this to a key in ~/.tmux.conf or ~/.zshrc
-#   tmux.conf:  bind-key s run-shell "tmux new-window 'bash ~/tmux-sessionizer.sh'"
-#   zshrc:      alias ts="bash ~/tmux-sessionizer.sh"
+# Dependencies: tmux (3.3+), fzf (0.63+), a Nerd Font for the icons
+#
+# Keys:
+#   enter    attach / switch to the highlighted session
+#            (if nothing matches the query, a session with that name is created)
+#   alt-n    create a session named after the query, even if something matches
+#   ctrl-p   jump to the previous session
+#   ctrl-r   rename the highlighted session
+#   ctrl-d   kill the highlighted session
+#   ctrl-/   toggle the preview pane
+#
+# Usage:
+#   tmux.conf:  bind s run-shell "~/.local/bin/tmux_sessions_picker"
+#   shell:      alias ts="~/.local/bin/tmux_sessions_picker"
 
 set -euo pipefail
+shopt -s extglob
 
 SCRIPT_PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/$(basename -- "${BASH_SOURCE[0]}")"
+SELF="bash $(printf '%q' "$SCRIPT_PATH")"
 
 # ── colours (tweak to taste) ────────────────────────────────
-C_RESET='\033[0m'
-C_DIM='\033[2m'
-C_BOLD='\033[1m'
-C_CYAN='\033[36m'
-C_GREEN='\033[32m'
-C_YELLOW='\033[33m'
-C_RED='\033[31m'
-C_PURPLE='\033[35m'
-C_BORDER='\033[36m'
-ANSI_TEXT='\033[97m'
-ANSI_SUBTEXT1='\033[37m'
-ANSI_SUBTEXT0='\033[90m'
-ANSI_OVERLAY2='\033[90m'
-ANSI_OVERLAY1='\033[90m'
-ANSI_BLUE='\033[34m'
-ANSI_SAPPHIRE='\033[36m'
-ANSI_MAUVE='\033[35m'
-ANSI_RED='\033[31m'
-ANSI_GREEN='\033[32m'
-ANSI_YELLOW='\033[33m'
-POPUP_STYLE='fg=cyan'
-POPUP_BORDER_STYLE='fg=cyan'
-DELETE_POPUP_BORDER_STYLE='fg=red'
-RENAME_POPUP_BORDER_STYLE='fg=magenta'
+# Plain 16-colour ANSI so everything follows the terminal theme.
+RESET=$'\e[0m'
+BOLD=$'\e[1m'
+TEXT=$'\e[97m'
+SUBTEXT=$'\e[37m'
+MUTED=$'\e[90m'
+ACCENT=$'\e[36m'     # current session, keys, matches
+PREVIOUS=$'\e[31m'   # previous session
+GOOD=$'\e[32m'       # active window, attached clients
+WARN=$'\e[33m'
+DANGER=$'\e[31m'     # kill dialog
+RENAME=$'\e[35m'     # rename dialog
+SECTION=$'\e[34m'    # preview section titles
 
-# ── helpers ──────────────────────────────────────────────────
+FZF_COLORS='fg:-1,bg:-1,fg+:-1,bg+:black,gutter:-1'
+FZF_COLORS+=',hl:cyan:bold,hl+:bright-cyan:bold'
+FZF_COLORS+=',pointer:cyan,prompt:cyan,query:-1,ghost:bright-black:italic'
+FZF_COLORS+=',info:bright-black,spinner:cyan,separator:bright-black,scrollbar:bright-black'
+FZF_COLORS+=',border:cyan,label:cyan:bold,preview-border:bright-black'
+FZF_COLORS+=',input-border:bright-black,footer-border:bright-black'
+
+POPUP_STYLE='bg=terminal,fg=terminal'
+POPUP_BORDER_STYLE='fg=cyan'
+
+ICON_TITLE='󰨝'
+ICON_KILL='󰆴'
+ICON_RENAME='󰑕'
+ICON_SEARCH=''
+ICON_CURRENT=''
+ICON_PREVIOUS=''
+
+# ── tmux helpers ─────────────────────────────────────────────
+# Sessions are always targeted as "=name:" so tmux matches the name exactly
+# (plain "-t foo" would happily pick "foobar", and dots in a name would be
+# read as window.pane separators).
+
 has_tmux_server() { tmux list-sessions &>/dev/null; }
 
-age_to_string() {
-  local age="$1"
-
-  if (( age < 60 )); then
-    printf 'just now\n'
-  elif (( age < 3600 )); then
-    printf '%sm ago\n' "$(( age / 60 ))"
-  elif (( age < 86400 )); then
-    printf '%sh ago\n' "$(( age / 3600 ))"
-  else
-    printf '%sd ago\n' "$(( age / 86400 ))"
-  fi
-}
-
-format_session_timestamp() {
-  local epoch="$1"
-
-  if [[ -z "$epoch" || "$epoch" == "0" ]]; then
-    printf 'unknown\n'
-    return
-  fi
-
-  date -d "@$epoch" '+%b %d, %Y %H:%M' 2>/dev/null || printf 'unknown\n'
-}
+session_names() { tmux list-sessions -F '#{session_name}' 2>/dev/null; }
 
 current_session_name() {
   local current_session=""
@@ -84,21 +83,6 @@ current_session_name() {
   fi
 
   printf '%s\n' "$current_session"
-}
-
-active_session_index() {
-  local current_session
-
-  current_session=$(current_session_name)
-
-  if [[ -z "$current_session" ]]; then
-    printf '1\n'
-    return
-  fi
-
-  tmux list-sessions -F "#{session_name}" 2>/dev/null \
-    | nl -ba \
-    | awk -v current="$current_session" '$2 == current { print $1; found = 1; exit } END { if (!found) print 1 }'
 }
 
 fallback_session_for() {
@@ -126,404 +110,666 @@ kill_session_safely() {
   fi
 
   if [[ "$session_count" -le 1 ]]; then
-    tmux kill-session -t "$sess"
+    tmux kill-session -t "=$sess:"
     return
   fi
 
   if [[ -n "$current_session" && "$sess" == "$current_session" ]]; then
     fallback_session=$(fallback_session_for "$sess")
     if [[ -n "$fallback_session" ]]; then
-      tmux switch-client -t "$fallback_session"
+      tmux switch-client -t "=$fallback_session:"
     fi
   fi
 
-  tmux kill-session -t "$sess"
+  tmux kill-session -t "=$sess:"
 }
 
-switch_to_previous_session() {
-  local current_session=""
-  local previous_session=""
+# Inside tmux, defer to tmux's own "last session"; otherwise print the most
+# recently used other session in the picker's output format for main().
+previous_session() {
+  local prev
 
-  current_session=$(current_session_name)
-
-  if [[ -n "${TMUX:-}" ]]; then
-    if tmux switch-client -l 2>/dev/null; then
-      return
-    fi
+  if [[ -n "${TMUX:-}" ]] && tmux switch-client -l 2>/dev/null; then
+    return 0
   fi
 
-  previous_session=$(fallback_session_for "$current_session")
-  [[ -z "$previous_session" ]] && return 0
+  prev=$(fallback_session_for "$(current_session_name)")
+  if [[ -n "$prev" ]]; then
+    printf '\n\n%s\n' "$prev"
+  fi
+}
+
+create_session() {
+  local name="$1" dir="$PWD"
 
   if [[ -n "${TMUX:-}" ]]; then
-    tmux switch-client -t "$previous_session"
+    dir=$(tmux display-message -p '#{pane_current_path}' 2>/dev/null || printf '%s' "$PWD")
+  fi
+
+  tmux new-session -d -s "$name" -c "$dir"
+}
+
+go_to_session() {
+  if [[ -n "${TMUX:-}" ]]; then
+    tmux switch-client -t "=$1:"
   else
-    tmux attach-session -t "$previous_session"
+    exec tmux attach-session -t "=$1:"
   fi
 }
 
-confirm_and_kill_session() {
-  local sess="$1"
-  local popup_command
+# ── formatting helpers ───────────────────────────────────────
+# Trim surrounding whitespace; "." and ":" would clash with tmux target syntax.
+sanitize_name() {
+  local name="$1"
+  name="${name#"${name%%[![:space:]]*}"}"
+  name="${name%"${name##*[![:space:]]}"}"
+  printf '%s' "${name//[.:]/_}"
+}
 
-  [[ -z "$sess" ]] && return 0
+# fmt_age <var> <seconds>
+fmt_age() {
+  local -n _age_out=$1
+  local secs=$2
 
-  if [[ -n "${TMUX:-}" ]]; then
-    printf -v popup_command "%s" "bash -lc 'source \"$SCRIPT_PATH\"; sess=\"\$1\"; printf \"\\n  %b󰆴 Delete session%b\\n\" \"${C_BOLD}${ANSI_RED}\" \"${C_RESET}\"; printf \"  %b────────────────────────────%b\\n\\n\" \"${ANSI_RED}\" \"${C_RESET}\"; printf \"  %bsession%b   %b%s%b\\n\" \"${ANSI_OVERLAY1}\" \"${C_RESET}\" \"${ANSI_TEXT}\" \"\$sess\" \"${C_RESET}\"; printf \"  %bconfirm%b   %by%b %bthen Enter%b\\n\" \"${ANSI_OVERLAY1}\" \"${C_RESET}\" \"${ANSI_GREEN}\" \"${ANSI_OVERLAY1}\" \"${C_RESET}\"; printf \"  %bcancel%b    %bany other input%b\\n\\n\" \"${ANSI_OVERLAY1}\" \"${C_RESET}\" \"${ANSI_YELLOW}\" \"${C_RESET}\"; printf \"  %b>%b \" \"${ANSI_RED}\" \"${C_RESET}\"; read -r answer; if [[ \"\$answer\" =~ ^[Yy]$ ]]; then kill_session_safely \"\$sess\"; fi' _ $(printf '%q' "$sess")"
-    tmux display-popup -w 68 -h 12 -x C -y C -b rounded -s "$POPUP_STYLE" -S "$DELETE_POPUP_BORDER_STYLE" -T " 󰆴 delete session " -E "$popup_command"
+  if (( secs < 60 )); then
+    _age_out='just now'
+  elif (( secs < 3600 )); then
+    _age_out="$(( secs / 60 ))m ago"
+  elif (( secs < 86400 )); then
+    _age_out="$(( secs / 3600 ))h ago"
   else
-    printf "Delete session: %s\n\nType y and press Enter to confirm: " "$sess"
-    read -r answer
-    if [[ "$answer" =~ ^[Yy]$ ]]; then
-      kill_session_safely "$sess"
-    fi
+    _age_out="$(( secs / 86400 ))d ago"
   fi
 }
 
-confirm_and_kill_session_inline() {
-  local sess="$1"
-  local answer
-  local key
+# fmt_windows <var> <count>
+fmt_windows() {
+  local -n _win_out=$1
 
-  [[ -z "$sess" ]] && return 0
+  if [[ "$2" == "1" ]]; then
+    _win_out='1 window'
+  else
+    _win_out="$2 windows"
+  fi
+}
 
-  clear
-  printf "\n\n  %b󰆴 Delete session%b\n" "${C_BOLD}${ANSI_RED}" "$C_RESET"
-  printf "  %b────────────────────────────%b\n\n" "$ANSI_RED" "$C_RESET"
-  printf "  %bsession%b   %b%s%b\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_TEXT" "$sess" "$C_RESET"
-  printf "  %bconfirm%b   %by%b %bthen Enter%b\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_GREEN" "$ANSI_OVERLAY1" "$C_RESET"
-  printf "  %bcancel%b    %bEsc%b\n\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_YELLOW" "$C_RESET"
-  printf "  %b>%b " "$ANSI_RED" "$C_RESET"
+# repeat_char <var> <char> <count>
+repeat_char() {
+  local -n _rep_out=$1
+  local count=$3
 
-  answer=""
-  while IFS= read -rsn1 key; do
-    if [[ "$key" == $'\e' ]]; then
-      return 0
+  (( count < 0 )) && count=0
+  printf -v _rep_out '%*s' "$count" ''
+  _rep_out=${_rep_out// /$2}
+}
+
+# Remember which session the cursor should land on after the next reload.
+remember_focus() {
+  if [[ -n "${TMUX_PICKER_STATE:-}" ]]; then
+    printf '%s' "$1" > "$TMUX_PICKER_STATE"
+  fi
+}
+
+# ── list ─────────────────────────────────────────────────────
+# One line per session: "<name>\t<icon + padded name>\t<details>".
+# Field 1 is what actions receive, field 2 is the only searchable one.
+session_lines() {
+  local current previous now name wins attached activity
+  local width=12 display pad icon style wlabel age badge i
+  local -a names=() win_counts=() attached_counts=() activities=()
+
+  current=$(current_session_name)
+  previous=$(fallback_session_for "$current")
+  printf -v now '%(%s)T' -1
+
+  while IFS=$'\t' read -r name wins attached activity; do
+    names+=("$name")
+    win_counts+=("$wins")
+    attached_counts+=("$attached")
+    activities+=("$activity")
+    (( ${#name} > width )) && width=${#name}
+  done < <(tmux list-sessions -F $'#{session_name}\t#{session_windows}\t#{session_attached}\t#{session_activity}' 2>/dev/null)
+
+  (( width > 28 )) && width=28
+
+  for i in "${!names[@]}"; do
+    name=${names[i]}
+    display=$name
+    if (( ${#display} > width )); then
+      display="${display:0:width-1}…"
+    fi
+    printf -v pad '%*s' $(( width - ${#display} )) ''
+
+    icon=' '
+    style=$TEXT
+    if [[ "$name" == "$current" ]]; then
+      icon="$ACCENT$ICON_CURRENT$RESET"
+      style=$BOLD$ACCENT
+    elif [[ -n "$previous" && "$name" == "$previous" ]]; then
+      icon="$PREVIOUS$ICON_PREVIOUS$RESET"
+      style=$PREVIOUS
     fi
 
-    if [[ "$key" == "" ]]; then
-      break
+    fmt_windows wlabel "${win_counts[i]}"
+    fmt_age age $(( now - activities[i] ))
+
+    badge=''
+    if (( attached_counts[i] > 0 )); then
+      badge="  $GOOD●$RESET ${MUTED}attached$RESET"
     fi
 
-    answer+="$key"
-    printf '%s' "$key"
+    printf '%s\t%s %s%s%s%s\t %s%-10s%s %s%8s%s%s\n' \
+      "$name" "$icon" "$style" "$display" "$RESET" "$pad" \
+      "$SUBTEXT" "$wlabel" "$RESET" "$MUTED" "$age" "$RESET" "$badge"
   done
-  echo ""
-
-  if [[ "$answer" =~ ^[Yy]$ ]]; then
-    kill_session_safely "$sess"
-  fi
 }
 
-rename_session_popup() {
-  local sess="$1"
-  local popup_command
+# Print fzf's pos() action for the session that should be under the cursor:
+# the one an action just remembered, else the current session.
+cursor_position() {
+  local query="${1:-}" target="" name i=0
 
-  [[ -z "$sess" ]] && return 0
-
-  if [[ -n "${TMUX:-}" ]]; then
-    printf -v popup_command "%s" "bash -lc 'source \"$SCRIPT_PATH\"; sess=\"\$1\"; printf \"\\n  %b󰑕 Rename session%b\\n\" \"${C_BOLD}${ANSI_MAUVE}\" \"${C_RESET}\"; printf \"  %b────────────────────────────%b\\n\\n\" \"${ANSI_MAUVE}\" \"${C_RESET}\"; printf \"  %bcurrent%b   %b%s%b\\n\" \"${ANSI_OVERLAY1}\" \"${C_RESET}\" \"${ANSI_TEXT}\" \"\$sess\" \"${C_RESET}\"; printf \"  %brename to%b %btype a new name%b\\n\" \"${ANSI_OVERLAY1}\" \"${C_RESET}\" \"${ANSI_SAPPHIRE}\" \"${C_RESET}\"; printf \"  %bcancel%b    %bempty input%b\\n\\n\" \"${ANSI_OVERLAY1}\" \"${C_RESET}\" \"${ANSI_YELLOW}\" \"${C_RESET}\"; printf \"  %b>%b \" \"${ANSI_MAUVE}\" \"${C_RESET}\"; read -r newname; if [[ -n \"\$newname\" && \"\$newname\" != \"\$sess\" ]]; then tmux rename-session -t \"\$sess\" \"\$newname\"; fi' _ $(printf '%q' "$sess")"
-    tmux display-popup -w 72 -h 12 -x C -y C -b rounded -s "$POPUP_STYLE" -S "$RENAME_POPUP_BORDER_STYLE" -T " 󰑕 rename session " -E "$popup_command"
-  else
-    printf "Rename '%s' to: " "$sess"
-    read -r newname
-    if [[ -n "$newname" && "$newname" != "$sess" ]]; then
-      tmux rename-session -t "$sess" "$newname"
-    fi
+  if [[ -n "${TMUX_PICKER_STATE:-}" && -s "$TMUX_PICKER_STATE" ]]; then
+    target=$(<"$TMUX_PICKER_STATE")
   fi
-}
+  [[ -z "$target" ]] && target=$(current_session_name)
 
-rename_session_inline() {
-  local sess="$1"
-  local newname
-  local key
-
-  [[ -z "$sess" ]] && return 0
-
-  clear
-  printf "\n\n  %b󰑕 Rename session%b\n" "${C_BOLD}${ANSI_MAUVE}" "$C_RESET"
-  printf "  %b────────────────────────────%b\n\n" "$ANSI_MAUVE" "$C_RESET"
-  printf "  %bcurrent%b   %b%s%b\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_TEXT" "$sess" "$C_RESET"
-  printf "  %brename to%b %btype a new name%b\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_SAPPHIRE" "$C_RESET"
-  printf "  %bcancel%b    %bEsc%b\n\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_YELLOW" "$C_RESET"
-  printf "  %b>%b " "$ANSI_MAUVE" "$C_RESET"
-
-  newname=""
-  while IFS= read -rsn1 key; do
-    if [[ "$key" == $'\e' ]]; then
+  while IFS= read -r name; do
+    i=$(( i + 1 ))
+    if [[ "$name" == "$target" ]]; then
+      printf 'pos(%d)\n' "$i"
       return 0
     fi
+  done < <(session_lines \
+    | fzf --ansi --filter="$query" --no-sort --delimiter=$'\t' --with-nth=2.. --nth=1 --tabstop=1 \
+    | cut -f1)
+}
 
-    if [[ "$key" == "" ]]; then
-      break
+# ── preview ──────────────────────────────────────────────────
+# section_rule <var> <title> [right-hand text]
+section_rule() {
+  local -n _rule_out=$1
+  local title=$2 right=${3:-} width=${FZF_PREVIEW_COLUMNS:-60} rule
+
+  repeat_char rule '─' $(( width - 7 - ${#title} - ${#right} ))
+  _rule_out="  $BOLD$SECTION${title^^}$RESET $MUTED$rule$RESET $SUBTEXT$right$RESET"
+}
+
+preview_cmd() {
+  local sess="${1:-}" rows=${FZF_PREVIEW_LINES:-30}
+  local current previous colour icon state wins attached activity created path now
+  local created_at last_used clients line idx wname panes active panes_label pad
+  local pane_label room plain start i wwidth=4 esc=$'\e'
+  local -a out=() windows=() snap=()
+
+  if [[ -z "$sess" ]] || ! tmux has-session -t "=$sess:" 2>/dev/null; then
+    printf '\n  %ssession not found%s\n' "$MUTED" "$RESET"
+    return 0
+  fi
+
+  current=$(current_session_name)
+  previous=$(fallback_session_for "$current")
+  colour=$TEXT icon='' state=''
+  if [[ "$sess" == "$current" ]]; then
+    colour=$ACCENT icon=$ICON_CURRENT state='current'
+  elif [[ -n "$previous" && "$sess" == "$previous" ]]; then
+    colour=$PREVIOUS icon=$ICON_PREVIOUS state='previous'
+  fi
+
+  IFS=$'\t' read -r wins attached activity created path < <(tmux display-message -p -t "=$sess:" \
+    $'#{session_windows}\t#{session_attached}\t#{session_activity}\t#{session_created}\t#{session_path}') || true
+
+  printf -v now '%(%s)T' -1
+  fmt_age last_used $(( now - ${activity:-$now} ))
+  created_at='unknown'
+  if [[ -n "${created:-}" && "$created" != "0" ]]; then
+    printf -v created_at '%(%b %d, %Y  %H:%M)T' "$created"
+  fi
+  case "${attached:-0}" in
+    0) clients='detached' ;;
+    1) clients='attached' ;;
+    *) clients="attached · $attached clients" ;;
+  esac
+
+  # header
+  out+=('')
+  out+=("  $BOLD$colour$sess$RESET")
+  if [[ -n "$state" ]]; then
+    out+=("  $colour$icon $state$RESET  $MUTED·$RESET  $SUBTEXT$clients$RESET")
+  else
+    out+=("  $SUBTEXT$clients$RESET")
+  fi
+  out+=('')
+  out+=("  ${MUTED}created    $RESET$SUBTEXT$created_at$RESET")
+  out+=("  ${MUTED}last used  $RESET$SUBTEXT$last_used$RESET")
+  if [[ -n "${path:-}" ]]; then
+    out+=("  ${MUTED}directory  $RESET$SUBTEXT${path/#$HOME/\~}$RESET")
+  fi
+  out+=('')
+
+  # windows
+  section_rule line 'windows' "$wins"
+  out+=("$line")
+  mapfile -t windows < <(tmux list-windows -t "=$sess:" \
+    -F $'#{window_index}\t#{window_name}\t#{window_panes}\t#{window_active}' 2>/dev/null)
+  for line in "${windows[@]}"; do
+    IFS=$'\t' read -r idx wname panes active <<< "$line"
+    (( ${#wname} > wwidth )) && wwidth=${#wname}
+  done
+  (( wwidth > 24 )) && wwidth=24
+
+  for line in "${windows[@]}"; do
+    IFS=$'\t' read -r idx wname panes active <<< "$line"
+    if (( ${#wname} > wwidth )); then
+      wname="${wname:0:wwidth-1}…"
+    fi
+    printf -v pad '%*s' $(( wwidth - ${#wname} )) ''
+    panes_label=''
+    if (( panes > 1 )); then
+      panes_label="$panes panes"
     fi
 
-    if [[ "$key" == $'\177' ]]; then
-      if [[ -n "$newname" ]]; then
-        newname="${newname%?}"
-        printf '\b \b'
+    if [[ "$active" == "1" ]]; then
+      out+=("  $GOOD▸ $idx  $BOLD$wname$RESET$pad  $GOOD$panes_label$RESET")
+    else
+      out+=("    $MUTED$idx$RESET  $SUBTEXT$wname$RESET$pad  $MUTED$panes_label$RESET")
+    fi
+  done
+
+  # snapshot of the active pane, sized to whatever room is left
+  room=$(( rows - ${#out[@]} - 3 ))
+  if (( room >= 3 )); then
+    pane_label=$(tmux display-message -p -t "=$sess:" '#{window_index}.#{pane_index} · #{pane_current_command}' 2>/dev/null || true)
+    section_rule line 'pane' "$pane_label"
+    out+=('' "$line")
+
+    mapfile -t snap < <(tmux capture-pane -ep -t "=$sess:" 2>/dev/null)
+    while (( ${#snap[@]} > 0 )); do
+      plain=${snap[-1]//${esc}\[*([0-9;:])m/}
+      plain=${plain//[[:space:]]/}
+      [[ -n "$plain" ]] && break
+      unset 'snap[-1]'
+    done
+
+    start=$(( ${#snap[@]} - room ))
+    (( start < 0 )) && start=0
+    for (( i = start; i < ${#snap[@]}; i++ )); do
+      out+=("  ${snap[i]}$RESET")
+    done
+  fi
+
+  printf '%s\n' "${out[@]}"
+}
+
+# ── dialogs (drawn on the alternate screen from fzf's execute) ──
+DLG_ROWS=()     # "plain<US>styled" per body row
+DLG_CURSOR=''   # "<row> <col>" inside the body for the text cursor; empty hides it
+DLG_WIDTH=0
+
+dlg_open() {
+  printf '\e[?1049h\e[2J'
+  trap dlg_close EXIT
+}
+
+dlg_close() { printf '\e[?25h\e[?1049l'; }
+
+dlg_row() { DLG_ROWS+=("$1"$'\x1f'"${2-$1}"); }
+
+# dlg_draw <colour> <title> <styled hint shown under the box>
+dlg_draw() {
+  local colour=$1 title=$2 hint=$3
+  local rows='' cols='' width=48 inner top left bar plain styled pad i hint_plain row col esc=$'\e'
+  local -a body=()
+
+  read -r rows cols < <(stty size </dev/tty 2>/dev/null) || true
+  rows=${rows:-24} cols=${cols:-80}
+
+  body=($'\x1f' "${DLG_ROWS[@]}" $'\x1f')
+  for i in "${!body[@]}"; do
+    plain=${body[i]%%$'\x1f'*}
+    (( ${#plain} + 8 > width )) && width=$(( ${#plain} + 8 ))
+  done
+  (( width > cols - 2 )) && width=$(( cols - 2 ))
+  inner=$(( width - 2 ))
+  top=$(( (rows - ${#body[@]} - 4) / 2 + 1 ))
+  (( top < 1 )) && top=1
+  left=$(( (cols - width) / 2 + 1 ))
+
+  if (( width != DLG_WIDTH )); then
+    printf '\e[2J'
+    DLG_WIDTH=$width
+  fi
+  printf '\e[?25l'
+
+  repeat_char bar '─' $(( inner - 3 - ${#title} ))
+  printf '\e[%d;%dH%s╭─ %s%s%s%s %s╮%s' "$top" "$left" "$colour" "$BOLD" "$title" "$RESET" "$colour" "$bar" "$RESET"
+
+  for i in "${!body[@]}"; do
+    plain=${body[i]%%$'\x1f'*}
+    styled=${body[i]#*$'\x1f'}
+    pad=$(( inner - 3 - ${#plain} ))
+    (( pad < 0 )) && pad=0
+    printf '\e[%d;%dH%s│%s   %s%*s%s│%s' $(( top + 1 + i )) "$left" "$colour" "$RESET" "$styled" "$pad" '' "$colour" "$RESET"
+  done
+
+  repeat_char bar '─' "$inner"
+  printf '\e[%d;%dH%s╰%s╯%s' $(( top + 1 + ${#body[@]} )) "$left" "$colour" "$bar" "$RESET"
+
+  hint_plain=${hint//${esc}\[*([0-9;])m/}
+  row=$(( top + 3 + ${#body[@]} ))
+  printf '\e[%d;1H\e[2K\e[%d;%dH%s' "$row" "$row" $(( (cols - ${#hint_plain}) / 2 + 1 )) "$hint"
+
+  if [[ -n "$DLG_CURSOR" ]]; then
+    read -r row col <<< "$DLG_CURSOR"
+    printf '\e[%d;%dH\e[?25h' $(( top + 2 + row )) $(( left + 4 + col ))
+  fi
+}
+
+# read_key <var>: one keypress. A lone Esc becomes "ESC"; arrow keys and other
+# escape sequences become "SEQ" so they can't leak into fzf's query afterwards.
+read_key() {
+  local -n _key_out=$1
+  local next='' i
+
+  IFS= read -rsn1 _key_out </dev/tty || _key_out='ESC'
+  [[ "$_key_out" != $'\e' ]] && return 0
+
+  if ! IFS= read -rsn1 -t 0.03 next </dev/tty || [[ -z "$next" ]]; then
+    _key_out='ESC'
+    return 0
+  fi
+
+  _key_out='SEQ'
+  case "$next" in
+    '[')  # CSI: parameters until a final byte in @..~
+      for (( i = 0; i < 16; i++ )); do
+        IFS= read -rsn1 -t 0.03 next </dev/tty || break
+        [[ "$next" == [@-~] ]] && break
+      done
+      ;;
+    O) IFS= read -rsn1 -t 0.03 next </dev/tty || true ;;
+  esac
+}
+
+kill_dialog() {
+  local sess="${1:-}" key wins attached activity now age wlabel meta note current='' neighbour='' i
+  local -a names=()
+
+  if [[ -z "$sess" ]] || ! tmux has-session -t "=$sess:" 2>/dev/null; then
+    return 0
+  fi
+
+  IFS=$'\t' read -r wins attached activity < <(tmux display-message -p -t "=$sess:" \
+    $'#{session_windows}\t#{session_attached}\t#{session_activity}') || true
+  printf -v now '%(%s)T' -1
+  fmt_age age $(( now - ${activity:-$now} ))
+  fmt_windows wlabel "${wins:-0}"
+  if (( ${attached:-0} > 0 )); then
+    meta="$wlabel · attached · used $age"
+  else
+    meta="$wlabel · detached · used $age"
+  fi
+
+  # the cursor moves to the neighbouring row once the session is gone
+  mapfile -t names < <(session_names)
+  for i in "${!names[@]}"; do
+    if [[ "${names[i]}" == "$sess" ]]; then
+      neighbour=${names[i + 1]:-}
+      if [[ -z "$neighbour" ]] && (( i > 0 )); then
+        neighbour=${names[i - 1]}
       fi
-      continue
+      break
     fi
-
-    newname+="$key"
-    printf '%s' "$key"
   done
-  echo ""
 
-  if [[ -n "$newname" && "$newname" != "$sess" ]]; then
-    tmux rename-session -t "$sess" "$newname"
+  if [[ -n "${TMUX:-}" ]]; then
+    current=$(tmux display-message -p '#{session_name}' 2>/dev/null || true)
+  fi
+
+  dlg_open
+  dlg_row "$sess" "$BOLD$TEXT$sess$RESET"
+  dlg_row "$meta" "$MUTED$meta$RESET"
+  dlg_row ''
+  if (( ${#names[@]} <= 1 )); then
+    note='This is the last session, so tmux will exit.'
+    dlg_row "$note" "$WARN$note$RESET"
+  elif [[ "$sess" == "$current" ]]; then
+    note="You're in it now; you'll be moved to $(fallback_session_for "$sess") first."
+    dlg_row "$note" "$WARN$note$RESET"
+  fi
+  note='All of its windows and processes will be killed.'
+  dlg_row "$note" "$MUTED$note$RESET"
+
+  DLG_CURSOR=''
+  dlg_draw "$DANGER" "$ICON_KILL  kill session" \
+    "$BOLD${DANGER}y$RESET ${MUTED}kill$RESET      ${TEXT}any other key$RESET ${MUTED}cancel$RESET"
+
+  read_key key
+  if [[ "$key" == [yY] ]]; then
+    remember_focus "$neighbour"
+    kill_session_safely "$sess"
+  else
+    remember_focus "$sess"
   fi
 }
 
-run_picker() {
-  local initial_pos
-  local chosen
-  local script_path_q
-  local -a layout_opts
-  local delete_action
-  local rename_action
+rename_dialog() {
+  local sess="${1:-}" name key new err='' prompt='new name › '
 
-  initial_pos=$(active_session_index)
-  script_path_q=$(printf '%q' "$SCRIPT_PATH")
+  if [[ -z "$sess" ]] || ! tmux has-session -t "=$sess:" 2>/dev/null; then
+    return 0
+  fi
+
+  name=$sess
+  dlg_open
+
+  while true; do
+    DLG_ROWS=()
+    dlg_row "current    $sess" "${MUTED}current    $RESET$SUBTEXT$sess$RESET"
+    dlg_row "$prompt$name" "${MUTED}new name $RESET$RENAME›$RESET $BOLD$TEXT$name$RESET"
+    if [[ -n "$err" ]]; then
+      dlg_row "$err" "$DANGER$err$RESET"
+    else
+      dlg_row ''
+    fi
+    DLG_CURSOR="1 $(( ${#prompt} + ${#name} ))"
+    dlg_draw "$RENAME" "$ICON_RENAME  rename session" \
+      "$BOLD${RENAME}enter$RESET ${MUTED}save$RESET    ${TEXT}esc$RESET ${MUTED}cancel$RESET    ${TEXT}ctrl-u$RESET ${MUTED}clear$RESET    ${TEXT}ctrl-w$RESET ${MUTED}delete word$RESET"
+
+    read_key key
+    case "$key" in
+      ESC)
+        remember_focus "$sess"
+        return 0
+        ;;
+      '')
+        new=$(sanitize_name "$name")
+        if [[ -z "$new" || "$new" == "$sess" ]]; then
+          remember_focus "$sess"
+          return 0
+        fi
+        if tmux has-session -t "=$new:" 2>/dev/null; then
+          err="A session named \"$new\" already exists."
+          continue
+        fi
+        if tmux rename-session -t "=$sess:" "$new" 2>/dev/null; then
+          remember_focus "$new"
+          return 0
+        fi
+        err='tmux rejected that name.'
+        continue
+        ;;
+      $'\177' | $'\b') name=${name%?} ;;
+      $'\x15') name='' ;;
+      $'\x17')
+        name=${name%%+([[:space:]_-])}
+        name=${name%%+([![:space:]_-])}
+        ;;
+      SEQ) continue ;;
+      [[:cntrl:]]) continue ;;
+      [.:]) name+='_' ;;
+      *) name+=$key ;;
+    esac
+    err=''
+  done
+}
+
+# ── picker ───────────────────────────────────────────────────
+footer_keys() {
+  local out='' entry key colour
+
+  for entry in "enter:attach:$ACCENT" "M-n:new:$ACCENT" "^p:prev:$ACCENT" \
+               "^r:rename:$RENAME" "^d:kill:$DANGER" "^/:preview:$ACCENT"; do
+    key=${entry%%:*}
+    entry=${entry#*:}
+    colour=${entry#*:}
+    out+="$colour$key$RESET $MUTED${entry%%:*}$RESET  "
+  done
+  printf '%s' "$out"
+}
+
+# Prints fzf's output: query, pressed --expect key, chosen session name.
+run_picker() {
+  local state
+  local -a opts
+
+  state=$(mktemp "${TMPDIR:-/tmp}/tmux-picker.XXXXXX")
+  export TMUX_PICKER_STATE="$state"
+
+  opts=(
+    --ansi
+    --delimiter=$'\t'
+    --with-nth=2..
+    --nth=1
+    --accept-nth=1
+    --tabstop=1
+    --no-sort
+    --layout=reverse
+    --info=inline-right
+    --prompt="$ICON_SEARCH  "
+    --pointer='▌'
+    --gutter=' '
+    --highlight-line
+    --ghost='filter sessions, or type a name to create one'
+    --print-query
+    --expect=alt-n
+    --footer="$(footer_keys)"
+    --footer-border=line
+    --color="$FZF_COLORS"
+    --preview="$SELF __preview {1}"
+    --bind="load:transform:$SELF __pos {q}"
+    --bind="ctrl-d:execute($SELF __kill {1})+reload($SELF __list)"
+    --bind="ctrl-r:execute($SELF __rename {1})+reload($SELF __list)"
+    --bind="ctrl-p:become($SELF __previous)"
+    --bind='ctrl-/:toggle-preview'
+  )
 
   if [[ "${TMUX_PICKER_POPUP_MODE:-}" == "1" ]]; then
-    layout_opts=(
+    # the tmux popup already draws the outer frame
+    opts+=(
       --height=100%
       --border=none
-      --preview-window=right:44%:border-left:wrap
+      --input-border=line
+      --preview-window=right,50%,border-left,nowrap
     )
-    delete_action='execute(
-        bash -c '\''source '"$script_path_q"'; confirm_and_kill_session_inline "$1"'\'' _ {1}
-      )+reload(bash -c '\''source '"$script_path_q"'; session_lines'\'')'
-    rename_action='execute(
-        bash -c '\''source '"$script_path_q"'; rename_session_inline "$1"'\'' _ {1}
-      )+reload(bash -c '\''source '"$script_path_q"'; session_lines'\'')'
   else
-    layout_opts=(
-      --height=60%
-      --min-height=12
+    opts+=(
+      --height=70%
+      --min-height=18
       --border=rounded
-      --preview-window=right:40%:rounded:wrap
+      --border-label=" $ICON_TITLE  tmux sessions "
+      --border-label-pos=3
+      --input-border=line
+      --preview-window=right,48%,border-left,nowrap
     )
-    delete_action='execute-silent(
-        bash -c '\''source '"$script_path_q"'; confirm_and_kill_session "$1"'\'' _ {1}
-      )+reload(bash -c '\''source '"$script_path_q"'; session_lines'\'')'
-    rename_action='execute-silent(
-        bash -c '\''source '"$script_path_q"'; rename_session_popup "$1"'\'' _ {1}
-      )+reload(bash -c '\''source '"$script_path_q"'; session_lines'\'')'
   fi
 
-  chosen=$(session_lines | fzf \
-    --ansi \
-    --delimiter=$'\t' \
-    --with-nth=2.. \
-    --border-label=" 󰨝  tmux sessions " \
-    --border-label-pos=3 \
-    --color="border:cyan,label:cyan" \
-    --color="hl:cyan,hl+:cyan" \
-    --color="prompt:cyan,pointer:cyan,marker:green,spinner:cyan" \
-    --prompt="  session › " \
-    --pointer="▶" \
-    --marker="✓" \
-    --layout=reverse \
-    --info=inline \
-    --no-sort \
-    --header=$'enter: attach  ctrl-p: previous  ctrl-d: kill  ctrl-r: rename\n' \
-    --bind "load:pos($initial_pos)" \
-    --preview="bash -c 'source \"$SCRIPT_PATH\"; preview_cmd \"\$1\"' _ {1}" \
-    --bind "ctrl-p:execute-silent(
-        bash -c 'source $script_path_q; switch_to_previous_session' _
-      )+abort" \
-    --bind "ctrl-d:$delete_action" \
-    --bind "ctrl-r:$rename_action" \
-    "${layout_opts[@]}" \
-    2>/dev/null || true)
-
-  printf '%s' "$chosen"
+  session_lines | fzf "${opts[@]}" 2>/dev/null || true
+  rm -f "$state"
 }
 
 launch_popup_picker() {
-  local output_file
-  local popup_command
-  local chosen=""
+  local output_file popup_command
 
-  output_file=$(mktemp)
-  printf -v popup_command '%s' "TMUX_PICKER_POPUP_MODE=1 TMUX_PICKER_OUTPUT=$(printf '%q' "$output_file") bash $(printf '%q' "$SCRIPT_PATH")"
+  output_file=$(mktemp "${TMPDIR:-/tmp}/tmux-picker.XXXXXX")
+  printf -v popup_command '%s' "TMUX_PICKER_POPUP_MODE=1 TMUX_PICKER_OUTPUT=$(printf '%q' "$output_file") $SELF"
 
   tmux display-popup \
     -x C -y C \
-    -w 76% -h 62% \
+    -w 80% -h 70% \
     -b rounded \
     -s "$POPUP_STYLE" \
     -S "$POPUP_BORDER_STYLE" \
-    -T " 󰨝 tmux sessions " \
-    -E "$popup_command"
+    -T " $ICON_TITLE  tmux sessions " \
+    -E "$popup_command" || true
 
-  if [[ -s "$output_file" ]]; then
-    chosen=$(cat "$output_file")
-  fi
-
+  cat "$output_file" 2>/dev/null || true
   rm -f "$output_file"
-  printf '%s' "$chosen"
 }
 
-# Format each session line for fzf
-session_lines() {
-  local current_session previous_session padded_name padded_wins visible_name visible_wins visible_age visible_marker
+first_session_prompt() {
+  local name=''
 
-  current_session=$(current_session_name)
-  previous_session=$(fallback_session_for "$current_session")
-
-  tmux list-sessions -F \
-    "#{session_name}|#{session_windows}|#{session_attached}|#{session_activity}" \
-    2>/dev/null | while IFS='|' read -r name wins attached activity; do
-      age=$(( $(date +%s) - activity ))
-      age_str=$(age_to_string "$age")
-
-      attached_marker=""
-      [[ "$attached" == "1" ]] && attached_marker=" ●"
-
-      win_label="$wins win$([ "$wins" -eq 1 ] || echo s)"
-      printf -v padded_name "%-25s" "$name"
-      printf -v padded_wins "%s" "$win_label"
-
-      visible_name="${ANSI_TEXT}${padded_name}${C_RESET}"
-      visible_wins="${ANSI_SUBTEXT1}${padded_wins}${C_RESET}"
-      visible_age="${ANSI_OVERLAY1}${age_str}${C_RESET}"
-      visible_marker=""
-
-      if [[ -n "$attached_marker" ]]; then
-        visible_marker=" ${ANSI_OVERLAY2}●${C_RESET}"
-      fi
-
-      if [[ "$name" == "$current_session" ]]; then
-        visible_name="${ANSI_SAPPHIRE}${padded_name}${C_RESET}"
-        if [[ -n "$attached_marker" ]]; then
-          visible_marker=" ${ANSI_SAPPHIRE}●${C_RESET}"
-        fi
-      elif [[ -n "$previous_session" && "$name" == "$previous_session" ]]; then
-        visible_name="${ANSI_RED}${padded_name}${C_RESET}"
-      fi
-
-      printf "%s\t%b  %b  %b%b\n" \
-        "$name" "$visible_name" "$visible_wins" "$visible_age" "$visible_marker"
-  done
+  printf '\n  %s%s  no tmux sessions running%s\n\n' "$BOLD$ACCENT" "$ICON_TITLE" "$RESET"
+  printf '  %sname for a new session%s %s(main)%s %s›%s ' "$TEXT" "$RESET" "$MUTED" "$RESET" "$ACCENT" "$RESET"
+  read -r name || true
+  name=$(sanitize_name "$name")
+  exec tmux new-session -s "${name:-main}"
 }
-
-# Preview pane: list windows of the selected session
-preview_cmd() {
-  local sess="$1"
-  local current_session previous_session title_colour session_info wins attached activity created_epoch
-  local created_at last_active status_label status_colour attached_label
-
-  current_session=$(current_session_name)
-  previous_session=$(fallback_session_for "$current_session")
-  title_colour="$ANSI_BLUE"
-  status_label="session"
-  status_colour="$ANSI_BLUE"
-
-  if [[ "$sess" == "$current_session" ]]; then
-    title_colour="$ANSI_SAPPHIRE"
-    status_label="active"
-    status_colour="$ANSI_SAPPHIRE"
-  elif [[ -n "$previous_session" && "$sess" == "$previous_session" ]]; then
-    title_colour="$ANSI_RED"
-    status_label="previous"
-    status_colour="$ANSI_RED"
-  fi
-
-  session_info=$(tmux display-message -p -t "$sess" "#{session_windows}|#{session_attached}|#{session_activity}|#{session_created}" 2>/dev/null || true)
-  IFS='|' read -r wins attached activity created_epoch <<< "$session_info"
-
-  created_at=$(format_session_timestamp "$created_epoch")
-  if [[ -n "$activity" ]]; then
-    last_active=$(age_to_string "$(( $(date +%s) - activity ))")
-  else
-    last_active="unknown"
-  fi
-
-  attached_label="detached"
-  if [[ "$attached" == "1" ]]; then
-    attached_label="attached"
-  fi
-
-  echo ""
-  printf "  %b%s%b\n" "${C_BOLD}${title_colour}" "$sess" "$C_RESET"
-  printf "  %b─────────────────────────%b\n" "$ANSI_BLUE" "$C_RESET"
-  printf "  %bstate%b     %b%s%b\n" "$ANSI_OVERLAY1" "$C_RESET" "$status_colour" "$status_label" "$C_RESET"
-  printf "  %bclient%b    %b%s%b\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_SUBTEXT1" "$attached_label" "$C_RESET"
-  printf "  %bwindows%b   %b%s%b\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_TEXT" "$wins" "$C_RESET"
-  printf "  %bcreated%b   %b%s%b\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_SUBTEXT0" "$created_at" "$C_RESET"
-  printf "  %blast used%b %b%s%b\n" "$ANSI_OVERLAY1" "$C_RESET" "$ANSI_SUBTEXT0" "$last_active" "$C_RESET"
-  echo ""
-  printf "  %bwindows%b\n" "${C_BOLD}${ANSI_BLUE}" "$C_RESET"
-  printf "  %b─────────────────────────%b\n" "$ANSI_BLUE" "$C_RESET"
-  tmux list-windows -t "$sess" \
-    -F "  #{window_index}  #{window_name}  #{?window_active,◀ active,}" \
-    2>/dev/null | while read -r line; do
-      if echo "$line" | grep -q "◀ active"; then
-        printf "%b%s%b\n" "$ANSI_GREEN" "$line" "$C_RESET"
-      else
-        printf "%b%s%b\n" "$ANSI_SUBTEXT1" "$line" "$C_RESET"
-      fi
-    done
-}
-
-export -f preview_cmd
-export -f current_session_name
-export -f active_session_index
-export -f fallback_session_for
-export -f kill_session_safely
-export -f switch_to_previous_session
-export -f confirm_and_kill_session
-export -f confirm_and_kill_session_inline
-export -f rename_session_popup
-export -f rename_session_inline
-export -f run_picker
-export -f launch_popup_picker
 
 # ── main ─────────────────────────────────────────────────────
 main() {
-  local chosen
+  local result query key sess
+  local -a lines=()
 
   if ! has_tmux_server; then
-    echo -e "${C_YELLOW}No tmux sessions found.${C_RESET}"
-    read -rp "  Create new session named: " new_name
-    new_name="${new_name:-main}"
-    tmux new-session -s "$new_name"
-    exit 0
+    first_session_prompt
   fi
 
   if [[ "${TMUX_PICKER_POPUP_MODE:-}" == "1" ]]; then
-    chosen=$(run_picker)
+    result=$(run_picker)
     if [[ -n "${TMUX_PICKER_OUTPUT:-}" ]]; then
-      printf '%s' "$chosen" > "$TMUX_PICKER_OUTPUT"
+      printf '%s' "$result" > "$TMUX_PICKER_OUTPUT"
     else
-      printf '%s' "$chosen"
+      printf '%s' "$result"
     fi
-    exit 0
+    return 0
   fi
 
   if [[ -n "${TMUX:-}" ]]; then
-    chosen=$(launch_popup_picker)
+    result=$(launch_popup_picker)
   else
-    chosen=$(run_picker)
+    result=$(run_picker)
   fi
 
-  [[ -z "$chosen" ]] && exit 0
+  [[ -z "$result" ]] && return 0
 
-  session_name=$(printf '%s' "$chosen" | cut -f1)
+  mapfile -t lines <<< "$result"
+  query=${lines[0]:-}
+  key=${lines[1]:-}
+  sess=${lines[2]:-}
 
-  if [[ -z "${TMUX:-}" ]]; then
-    # Not inside tmux — attach directly
-    tmux attach-session -t "$session_name"
-  else
-    # Inside tmux — switch client
-    tmux switch-client -t "$session_name"
+  # alt-n, or enter with nothing matching: create a session from the query
+  if [[ "$key" == "alt-n" || ( -z "$sess" && -n "$query" ) ]]; then
+    sess=$(sanitize_name "$query")
+    [[ -z "$sess" ]] && return 0
+    if ! tmux has-session -t "=$sess:" 2>/dev/null; then
+      create_session "$sess"
+    fi
   fi
+
+  [[ -z "$sess" ]] && return 0
+  go_to_session "$sess"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-  main "$@"
+  case "${1:-}" in
+    __list)     session_lines ;;
+    __preview)  preview_cmd "${2:-}" ;;
+    __pos)      cursor_position "${2:-}" ;;
+    __kill)     kill_dialog "${2:-}" ;;
+    __rename)   rename_dialog "${2:-}" ;;
+    __previous) previous_session ;;
+    *)          main "$@" ;;
+  esac
 fi
