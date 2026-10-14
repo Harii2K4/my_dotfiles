@@ -126,42 +126,9 @@ hl.bind(mainMod .. "+left", hl.dsp.layout("swapwithmaster"),
 
 --zen mode
 
+-- flips the saved mode and reloads; hyprland.lua applies zen on load (see modules/zen.lua)
 hl.bind("SUPER + F1", function()
-    local game_mode = (hl.get_config("animations.enabled") == false)
-
-    if game_mode then
-        hl.exec_cmd("hyprctl reload")
-        return
-    end
-
-    hl.config({
-        animations = {
-            enabled = false, -- Disable animations
-        },
-        -- Disable blur, shadow and window rounding
-        decoration = {
-            shadow = { enabled = false },
-            blur = { enabled = false },
-            rounding = 0,
-            active_opacity = 1.0,
-            inactive_opacity = 1.0,
-            dim_inactive = false,
-        }
-    })
-    hl.window_rule({
-        name = "zen-ghostty",
-        match = {
-            class = "com.mitchellh.ghostty|codium|dev.zed.Zed|org.gnome.Nautilus"
-        },
-        opacity = 1.0,
-    })
-    hl.window_rule({
-        name = "obsidian-workspace-3",
-        match = {
-            class = "obsidian"
-        },
-        opacity = 1.0,
-        workspace = "3 silent",
-
-    })
-end)
+    local mode = require("modules.mode")
+    mode.set(mode.get() == "zen" and "normal" or "zen")
+    hl.exec_cmd("hyprctl reload")
+end, { description = "Toggle zen mode" })

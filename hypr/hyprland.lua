@@ -41,3 +41,8 @@ require("modules.windowrules")
 require("modules.layerrules")
 require("modules.env")
 require("modules.effects")
+
+-- zen overrides go last so they win over effects and window rules
+if require("modules.mode").get() == "zen" then
+    require("modules.zen").apply()
+end
