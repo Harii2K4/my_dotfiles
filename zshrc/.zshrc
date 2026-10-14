@@ -185,7 +185,7 @@ export BAT_THEME="ansi"
 # fi
 
 #fastfetch addition
-if [[ -o interactive && -z "$TMUX" ]]; then
+if [[ -o interactive && -z "$TMUX" && -z "$HERDR_ENV" ]]; then
 fastfetch
 fi
 
