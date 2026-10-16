@@ -1,5 +1,6 @@
 -- start apps on startup
 hl.on("hyprland.start", function()
+    hl.exec_cmd("~/.local/bin/gtk-session-theme hyprland") -- xfce uses orchis, see ~/.config/autostart
     hl.exec_cmd("systemctl --user start hyprland-session.target")
     hl.exec_cmd("dbus-update-activation-environment --systemd --all")
     hl.exec_cmd("vicinae server")
@@ -8,18 +9,24 @@ hl.on("hyprland.start", function()
 end)
 
 -- monitor settings for hyprland
--- true if the HDMI cable is plugged in (card number can change between boots)
-local function hdmi_connected()
+-- name of the plugged-in external monitor (the Dell), or nil if none.
+-- the connector depends on the cable (DP-3 over USB-C/DP, HDMI-A-1 over HDMI)
+-- and the card number can change between boots, so check them all
+local function external_monitor()
     for _, card in ipairs({ "card0", "card1", "card2" }) do
-        local f = io.open("/sys/class/drm/" .. card .. "-HDMI-A-1/status", "r")
-        if f then
-            local status = f:read("l")
-            f:close()
-            if status == "connected" then return true end
+        for _, conn in ipairs({ "DP-1", "DP-2", "DP-3", "DP-4", "HDMI-A-1" }) do
+            local f = io.open("/sys/class/drm/" .. card .. "-" .. conn .. "/status", "r")
+            if f then
+                local status = f:read("l")
+                f:close()
+                if status == "connected" then return conn end
+            end
         end
     end
-    return false
+    return nil
 end
+
+local external = external_monitor()
 
 -- laptop screen: off when the Dell is plugged in, on otherwise
 hl.monitor(
@@ -28,7 +35,7 @@ hl.monitor(
         mode = "preferred",
         position = "auto",
         scale = "auto",
-        disabled = hdmi_connected(),
+        disabled = external ~= nil,
     }
 
 )
@@ -40,15 +47,17 @@ local function on_hotplug(mon)
 end
 hl.on("monitor.added", on_hotplug)
 hl.on("monitor.removed", on_hotplug)
-hl.monitor(
-    {
-        output = "HDMI-A-1",
-        mode = "3840x2160@60",
-        position = "auto-right",
-        scale = 1.5,
-    }
+if external then
+    hl.monitor(
+        {
+            output = external,
+            mode = "3840x2160@120", -- the Dell's EDID "preferred" mode is 60Hz, so ask for 120 explicitly
+            position = "auto-right",
+            scale = 1.5,
+        }
 
-)
+    )
+end
 hl.config({
     input = {
         kb_options = "caps:escape",
@@ -69,7 +78,7 @@ hl.config({
         force_zero_scaling = true
     },
     cursor = {
-        default_monitor = "HDMI-A-1",
+        default_monitor = external or "eDP-1",
     }
 
 })
@@ -81,7 +90,6 @@ require("modules.windowrules")
 require("modules.layerrules")
 require("modules.env")
 require("modules.effects")
-
 
 -- zen overrides go last so they win over effects and window rules
 if require("modules.mode").get() == "zen" then
