@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=gtk-session-theme
+Comment=Use Orchis-Dark for GTK in XFCE
+Exec=/home/zoraonice/.local/bin/gtk-session-theme xfce
+OnlyShowIn=XFCE;
+StartupNotify=false
+Terminal=false
+Hidden=false

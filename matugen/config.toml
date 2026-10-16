@@ -28,3 +28,8 @@ post_hook = 'spicetify apply'
 input_path = '~/.config/matugen/templates/rofi_template.rasi'
 output_path = '~/.config/rofi/colors.rasi'
 
+
+# ghostty dark theme: DMS dark colors on #0A0A0A (light theme is static zora-light)
+[templates.ghostty_dark]
+input_path = '~/.config/matugen/templates/ghostty_dark_template'
+output_path = '~/.config/ghostty/themes/zora-dark'

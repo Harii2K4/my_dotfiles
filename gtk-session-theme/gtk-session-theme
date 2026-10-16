@@ -1,0 +1,39 @@
+#!/bin/sh
+# Point GTK at the right theme for the session being started.
+#   hyprland: adw-gtk3 + DMS (matugen) colors, light/dark follows DMS
+#   xfce:     Orchis-Dark-Compact, always dark
+# Both sessions share ~/.config/gtk-{3,4}.0 and dconf, so this runs at every login.
+set -eu
+
+gtk3="$HOME/.config/gtk-3.0"
+gtk4="$HOME/.config/gtk-4.0"
+orchis4="$HOME/.themes/Orchis-Dark/gtk-4.0"
+dms_session="$HOME/.local/state/DankMaterialShell/session.json"
+iface=org.gnome.desktop.interface
+
+case "${1:-}" in
+hyprland)
+    if grep -q '"isLightMode": *true' "$dms_session" 2>/dev/null; then
+        gsettings set $iface color-scheme default
+        gsettings set $iface gtk-theme adw-gtk3
+    else
+        gsettings set $iface color-scheme prefer-dark
+        gsettings set $iface gtk-theme adw-gtk3-dark
+    fi
+    # gtk3 colors are patched into ~/.local/share/themes/adw-gtk3* by DMS
+    # (Apply GTK Colors), so no gtk-3.0/gtk.css override here
+    ln -sfn dank-colors.css "$gtk4/gtk.css"
+    rm -f "$gtk4/gtk-dark.css"
+    ;;
+xfce)
+    gsettings set $iface color-scheme prefer-dark
+    gsettings set $iface gtk-theme Orchis-Dark-Compact
+    rm -f "$gtk3/gtk.css"
+    ln -sfn "$orchis4/gtk.css" "$gtk4/gtk.css"
+    ln -sfn "$orchis4/gtk-dark.css" "$gtk4/gtk-dark.css"
+    ;;
+*)
+    echo "usage: gtk-session-theme hyprland|xfce" >&2
+    exit 1
+    ;;
+esac
