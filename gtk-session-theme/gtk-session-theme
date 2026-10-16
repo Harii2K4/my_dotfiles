@@ -22,8 +22,18 @@ hyprland)
     fi
     # gtk3 colors are patched into ~/.local/share/themes/adw-gtk3* by DMS
     # (Apply GTK Colors), so no gtk-3.0/gtk.css override here
-    ln -sfn dank-colors.css "$gtk4/gtk.css"
-    rm -f "$gtk4/gtk-dark.css"
+    # gtk.css is a real file, not a symlink, so it can carry the blur rule.
+    # DMS still treats it as managed because of the import line.
+    # rm first: after an xfce login it's a symlink into the orchis theme
+    rm -f "$gtk4/gtk.css" "$gtk4/gtk-dark.css"
+    cat >"$gtk4/gtk.css" <<'EOF'
+@import url("dank-colors.css");
+
+/* blur behind gtk4 windows (gtk 4.24+) */
+window {
+    backdrop-filter: blur(20px);
+}
+EOF
     ;;
 xfce)
     gsettings set $iface color-scheme prefer-dark
