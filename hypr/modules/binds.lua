@@ -88,10 +88,33 @@ hl.bind(mainMod .. "+SHIFT+8", hl.dsp.window.move({ workspace = 8 }))
 hl.bind(mainMod .. "+SHIFT+9", hl.dsp.window.move({ workspace = 9 }))
 hl.bind(mainMod .. "+SHIFT+0", hl.dsp.window.move({ workspace = 10 }))
 
--- Move windows to the next or previous workspace :using mouse + super
+-- zoom this using the scroll wheel for some reason
 -- dont know why the mainMod isnt working with string concatenation
-hl.bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "e-1" }))
-hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "e+1" }))
+local MAX_ZOOM = 3
+local MIN_ZOOM = 1
+local ZOOM_TOGGLE_FACTOR = 1.5
+
+---@param offset number
+---@return nil
+local function zoom(offset)
+    local current = hl.get_config("cursor.zoom_factor")
+    if offset ~= nil then
+        current = current + offset
+    elseif current ~= MIN_ZOOM then
+        current = MIN_ZOOM
+    else
+        current = ZOOM_TOGGLE_FACTOR
+    end
+    current = math.max(MIN_ZOOM, math.min(MAX_ZOOM, current))
+    hl.config({ cursor = { zoom_factor = current } })
+end
+
+hl.bind("SUPER + mouse_up", function()
+    zoom(0.5)
+end, { description = "Zoom in using the scroll wheel up" })
+hl.bind("SUPER + mouse_down", function()
+    zoom(-0.5)
+end, { description = "Zoom out using the scroll wheel down" })
 
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. "+mouse:272", hl.dsp.window.drag(), { mouse = true })
