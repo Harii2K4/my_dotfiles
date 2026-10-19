@@ -1,5 +1,17 @@
-# If you come from bash you might have to change your $PATH.
-export PATH=$HOME/bin:$HOME/.local/bin:/usr/local/bin:$HOME/.cargo/env:$PATH
+# PATH (cargo is added in ~/.zshenv, node by the nvm block below)
+# -U keeps entries unique so nested shells (tmux etc.) don't pile up duplicates
+typeset -U path PATH
+export BUN_INSTALL="$HOME/.bun"
+path=(
+  $BUN_INSTALL/bin
+  $HOME/.opencode/bin
+  $HOME/.atuin/bin
+  $HOME/bin
+  $HOME/.local/bin
+  /usr/local/bin
+  $path
+)
+export PATH
 
 #completion nvm
 export NVM_DIR="$HOME/.config/nvm"
@@ -148,8 +160,10 @@ DISABLE_UNTRACKED_FILES_DIRTY="true"
 # see 'man strftime' for details.
 HIST_STAMPS="dd.mm.yyyy"
 # UI tweaks
-# fzf UI tweaks (cleaner than what you had)
-zstyle ':fzf-tab:*' fzf-flags --height=60% --layout=reverse --border --info=inline
+# fzf-tab: reuse FZF_DEFAULT_OPTS (colors, border) so styling lives in one place
+zstyle ':fzf-tab:*' use-fzf-default-opts yes
+# size the popup to fit every candidate; fzf-tab's own height math ignores the border
+zstyle ':fzf-tab:*' fzf-flags --height=~66%
 # Switch groups (this one is actually useful now)
 # zstyle ':fzf-tab:*' switch-group ',' '.'
 
@@ -160,7 +174,7 @@ zstyle ':fzf-tab:*' fzf-flags --height=60% --layout=reverse --border --info=inli
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(fzf-tab zsh-autosuggestions  extract  ngrok bun npm pip timer)
+plugins=(fzf-tab zsh-autosuggestions extract pip timer)
 # plugins=(zsh-autosuggestions  tmux tldr  git extract  history colorize  ngrok bun npm pip timer)
 
 source $ZSH/oh-my-zsh.sh
@@ -169,14 +183,26 @@ source $ZSH/oh-my-zsh.sh
 
 # export MANPATH="/usr/local/man:$MANPATH"
 
+# cache tool init scripts instead of forking the binary on every startup;
+# regenerated when the binary or this file is newer than the cache
+_cached_init() {   # _cached_init <name> <cmd...>
+  local f=${XDG_CACHE_HOME:-$HOME/.cache}/zsh-init/$1.zsh; shift
+  if [[ ! -s $f || ${commands[$1]} -nt $f || ~/.zshrc -nt $f ]]; then
+    mkdir -p ${f:h}; "$@" >| $f
+  fi
+  source $f
+}
+
 export CARAPACE_BRIDGES='bash,fish'
-source <(carapace _carapace)
+_cached_init carapace carapace _carapace
+zstyle ':completion:*' completer _complete _default
 # You may need to manually set your language environment
 # export LANG=en_US.UTF-8
 export EDITOR='nvim'
 export VISUAL='nvim'
 export ENHANCE_THEME=tokyo_night
-export BAT_THEME="ansi"
+export BAT_THEME="tokyonight_night"
+# export BAT_THEME="ansi"
 # Preferred editor for local and remote sessions
 # if [[ -n $SSH_CONNECTION ]]; then
 #   export EDITOR='vim'
@@ -192,7 +218,8 @@ fi
 #Aliases
 alias python=python3.12
 alias q=exit
-alias t=tmux
+alias t="tmux"
+alias ta="tmux attach"
 alias n="nvim ."
 alias gl="git log --decorate --parents --graph "
 alias code="vscodium"
@@ -203,9 +230,7 @@ alias ghrp='gh repo create --source=. --private --remote=origin --push'
 
 #eza aliases
 alias ls='eza --icons --group-directories-first'
-alias la='eza --icons --group-directories-first -a'
 alias ll='eza -lh --git --icons --modified --group-directories-first --total-size'
-alias lla='eza -lah --git --icons --modified --group-directories-first --total-size'
 alias lt='eza --tree --git --icons --level=2'
 
 
@@ -237,6 +262,8 @@ printf '%*s%s%s\n' ${padding_width} '' "${timer_prefix}" "${tdiffstr}"
 
 # Strategy order
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+# bind widgets once instead of re-wrapping all of them after every command
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
 
 # Performance tuning
 HISTSIZE=5000
@@ -245,8 +272,10 @@ setopt HIST_IGNORE_DUPS
 setopt HIST_IGNORE_SPACE
 setopt HIST_REDUCE_BLANKS
 
-# nicer color
-ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=242'
+
+
+# mid gray, same contrast on light (#F5F5F5) and dark (#0A0A0A) bg
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=243'
 
 #remaps
 
@@ -273,15 +302,6 @@ function zle-line-init {
 }
 zle -N zle-line-init
 
-zstyle ':fzf-tab:*' fzf-flags \
---color=bg:-1,bg+:-1 \
---color=fg:7,fg+:15 \
---color=hl:4,hl+:12 \
---color=prompt:3,pointer:3,label:3 \
---color=marker:2,spinner:2 \
---color=info:5,header:8,border:4 \
---border=rounded
-
 #cli tools:
 export FZF_DEFAULT_OPTS=" \
 --color=bg:-1,bg+:-1 \
@@ -294,7 +314,7 @@ export FZF_DEFAULT_OPTS=" \
 # export FZF_DEFAULT_OPTS="--color=fg:#c0caf5,bg:-1,hl:#bb9af7,fg+:#e0af68,bg+:#1a1b26,hl+:#7dcfff,info:#7aa2f7,prompt:#e0af68,pointer:#e0af68,marker:#9ece6a,spinner:#9ece6a,header:#565f89,border:#3A6BCE,label:#e0af68 --border=rounded"
 #adding the completions ctrl+t
 # Use modern fzf shell integration
-source <(fzf --zsh)
+_cached_init fzf fzf --zsh
 export FZF_DEFAULT_COMMAND="fd --hidden --strip-cwd-prefix --exclude .git"
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_ALT_C_COMMAND="fd --type=d --hidden --strip-cwd-prefix --exclude .git"
@@ -341,7 +361,6 @@ function cd_prev_dir() {
 zle -N cd_prev_dir
 bindkey "^[p" cd_prev_dir   # Alt+p
 
-#worktrees
 
 #github cli commands
 ghrc() {
@@ -359,27 +378,24 @@ ghrc() {
   gh repo clone "$repo"
 }
 
-#atuin
-. "$HOME/.atuin/bin/env"
-#fzf
 
-eval "$(atuin init zsh)"
+
+#atuin
+_cached_init atuin atuin init zsh
 #for the autin history wierdness
 bindkey -M vicmd -r k
 bindkey -M vicmd k up-line-or-history
 
 #zoxide
-eval "$(zoxide init zsh)"
-
-
-# opencode
-export PATH=/home/zoraonice/.opencode/bin:$PATH
-
-
+_cached_init zoxide zoxide init zsh
 
 # bun completions
-[ -s "/home/zoraonice/.bun/_bun" ] && source "/home/zoraonice/.bun/_bun"
+[ -s "$BUN_INSTALL/_bun" ] && source "$BUN_INSTALL/_bun"
 
-# bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
+
+
+# Extended Glob
+setopt EXTENDED_GLOB
+
+
+
