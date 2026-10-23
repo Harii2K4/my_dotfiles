@@ -146,6 +146,18 @@ hl.bind(mainMod .. "+right", hl.dsp.layout("promote"),
     { description = "Promote a window to its own column in split layout" })
 hl.bind(mainMod .. "+left", hl.dsp.layout("swapwithmaster"),
     { description = "Swap a window with the master window in master layout(picks the next window if on master)" })
+-- rules only apply to an existing workspace when they're created, and the newest one wins,
+-- so each press creates a fresh rule with the other layout
+local ws2Dwindle = false
+hl.bind(mainMod .. "+down", function()
+    ws2Dwindle = not ws2Dwindle
+    if ws2Dwindle then
+        hl.workspace_rule({ workspace = "2", layout = "dwindle" })
+    else
+        hl.workspace_rule({ workspace = "2", layout = "scrolling", layout_opts = { direction = "right" } })
+    end
+end, { description = "Toggle workspace 2 between scrolling and dwindle layout" })
+
 
 --zen mode
 
