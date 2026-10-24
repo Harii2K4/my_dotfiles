@@ -194,7 +194,8 @@ _cached_init() {   # _cached_init <name> <cmd...>
 }
 
 export CARAPACE_BRIDGES='bash,fish'
-_cached_init carapace carapace _carapace
+# not cached: the bridged (bash/fish) command list changes whenever packages are installed
+source <(carapace _carapace)
 zstyle ':completion:*' completer _complete _default
 # You may need to manually set your language environment
 # export LANG=en_US.UTF-8
@@ -282,6 +283,7 @@ ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=243'
 # Navigation
 # Enable vi mode
 bindkey -v
+bindkey -M vicmd n edit-command-line
 
 # Faster mode switching
 KEYTIMEOUT=1
@@ -381,7 +383,7 @@ ghrc() {
 
 
 #atuin
-_cached_init atuin atuin init zsh
+_cached_init atuin atuin init zsh --disable-ai
 #for the autin history wierdness
 bindkey -M vicmd -r k
 bindkey -M vicmd k up-line-or-history
@@ -396,6 +398,5 @@ _cached_init zoxide zoxide init zsh
 
 # Extended Glob
 setopt EXTENDED_GLOB
-
 
 
