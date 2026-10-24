@@ -174,7 +174,12 @@ zstyle ':fzf-tab:*' fzf-flags --height=~66%
 # Custom plugins may be added to $ZSH_CUSTOM/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(fzf-tab zsh-autosuggestions extract pip timer)
+if [[ $TERM == "linux" ]] ;then
+    plugins=(fzf-tab extract pip timer)
+else
+    plugins=(fzf-tab zsh-autosuggestions extract pip timer)
+fi
+
 # plugins=(zsh-autosuggestions  tmux tldr  git extract  history colorize  ngrok bun npm pip timer)
 
 source $ZSH/oh-my-zsh.sh
@@ -277,8 +282,6 @@ setopt HIST_REDUCE_BLANKS
 
 # mid gray, same contrast on light (#F5F5F5) and dark (#0A0A0A) bg
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=243'
-# linux console (tty) only has 16 colors, 243 renders as plain text there
-[[ $TERM == linux ]] && ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
 
 #remaps
 
@@ -400,3 +403,5 @@ _cached_init zoxide zoxide init zsh
 
 # Extended Glob
 setopt EXTENDED_GLOB
+
+
