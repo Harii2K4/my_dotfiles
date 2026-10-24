@@ -1,5 +1,7 @@
 local mainMod = "SUPER"
-local terminal = "ghostty"
+-- ghostty in zen mode, kitty otherwise (the zen toggle reloads, so this is re-read)
+local terminal = require("modules.mode").get() == "zen" and "ghostty" or "kitty"
+
 local fileManager = "nautilus"
 
 
