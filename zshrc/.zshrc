@@ -212,7 +212,7 @@ export BAT_THEME="tokyonight_night"
 # fi
 
 #fastfetch addition
-if [[ -o interactive && -z "$TMUX" && -z "$HERDR_ENV" ]]; then
+if [[ "$TERM" != "linux" && -o interactive && -z "$TMUX" && -z "$HERDR_ENV" ]]; then
 fastfetch
 fi
 
@@ -277,12 +277,14 @@ setopt HIST_REDUCE_BLANKS
 
 # mid gray, same contrast on light (#F5F5F5) and dark (#0A0A0A) bg
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=243'
+# linux console (tty) only has 16 colors, 243 renders as plain text there
+[[ $TERM == linux ]] && ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
 
 #remaps
 
 # Navigation
-# Enable vi mode
-bindkey -v
+# Enable vi mode (emacs keys on the tty, no caps->esc there)
+if [[ $TERM == linux ]]; then bindkey -e; else bindkey -v; fi
 bindkey -M vicmd n edit-command-line
 
 # Faster mode switching
@@ -398,5 +400,3 @@ _cached_init zoxide zoxide init zsh
 
 # Extended Glob
 setopt EXTENDED_GLOB
-
-
