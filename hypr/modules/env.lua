@@ -13,3 +13,6 @@ hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
+
+-- gtk 4.24+: skip ext-background-effect so hyprland blurs gtk4 windows like everything else
+hl.env("GDK_WAYLAND_DISABLE", "ext_background_effect_manager_v1")

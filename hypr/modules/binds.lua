@@ -1,7 +1,5 @@
 local mainMod = "SUPER"
--- ghostty in zen mode, kitty otherwise (the zen toggle reloads, so this is re-read)
-local terminal = require("modules.mode").get() == "zen" and "ghostty" or "kitty"
-
+local terminal = "ghostty"
 local fileManager = "nautilus"
 
 
@@ -11,8 +9,9 @@ hl.bind(mainMod .. "+E", hl.dsp.exec_cmd(fileManager), { description = "Open my 
 hl.bind(mainMod .. "+S", hl.dsp.exec_cmd("spotify-launcher"), { description = "Open spotify" })
 hl.bind(mainMod .. "+O", hl.dsp.exec_cmd("obsidian"), { description = "Open obsidian" })
 hl.bind(mainMod .. "+Space", hl.dsp.exec_cmd("vicinae toggle"), { description = "Open vicinae launcher" })
+hl.bind(mainMod .. "+U", hl.dsp.exec_cmd("handy --toggle-transcription"), { description = "transcription handy" })
 hl.bind(mainMod .. "+SHIFT+slash", hl.dsp.exec_cmd("~/.config/hypr/scripts/keymaps_rofi.sh"),
-    { description = "open hyprland keymaps" })
+    { description = "Open hyprland binds help" })
 hl.bind(mainMod .. "+SHIFT+P", hl.dsp.exec_cmd("loginctl lock-session"),
     { description = "Lock the device" })
 hl.bind(mainMod .. "+SHIFT+S", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh"),
@@ -20,14 +19,16 @@ hl.bind(mainMod .. "+SHIFT+S", hl.dsp.exec_cmd("~/.config/hypr/scripts/screensho
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("hyprshutdown"), { description = "Log out of hyprland" })
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("hyprpicker -a"), { description = "Use the color picker" })
 --dms keybinds
-hl.bind(mainMod .. "+A", hl.dsp.exec_cmd("dms ipc call spotlight toggle"), { description = "Toggle spotlight launcher" })
+hl.bind(mainMod .. "+A", hl.dsp.exec_cmd("dms ipc call spotlight-bar toggle"),
+    { description = "Toggle spotlight launcher" })
 hl.bind(mainMod .. "+N", hl.dsp.exec_cmd("dms ipc call notifications toggle"),
     { description = "Toggle notifications center" })
+hl.bind(mainMod .. "+SHIFT+N", hl.dsp.exec_cmd("dms ipc notepad "),
+    { description = "Toggle Notes" })
 hl.bind(mainMod .. "+W", hl.dsp.exec_cmd("dms ipc call dankdash wallpaper"), { description = "Set wallpaper" })
 hl.bind(mainMod .. "+comma", hl.dsp.exec_cmd("dms ipc call settings focusOrToggle"), { description = "Open settings" })
 hl.bind(mainMod .. "+SHIFT+T", hl.dsp.exec_cmd("dms ipc call processlist focusOrToggle"),
     { description = "Open the task Bar" })
-hl.bind(mainMod .. "+A", hl.dsp.exec_cmd("dms ipc call spotlight toggle"), { description = "Toggle spotlight launcher" })
 hl.bind(mainMod .. "+SHIFT+N", hl.dsp.exec_cmd("dms ipc call notepad toggle"))
 hl.bind(mainMod .. "+Return", hl.dsp.exec_cmd("dms ipc call bar toggle name 'Main Bar'"),
     { description = "Toggle the dms bar" })
@@ -118,11 +119,10 @@ hl.bind("SUPER + mouse_down", function()
     zoom(-0.5)
 end, { description = "Zoom out using the scroll wheel down" })
 
+
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. "+mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. "+mouse:273", hl.dsp.window.resize(), { mouse = true })
--- hl.bind(mainMod .. "+ALT_R", hl.dsp.window.drag(), { mouse = true })
--- hl.bind(mainMod .. "+ALT_L", hl.dsp.window.resize(), { mouse = true })
 
 --  Laptop multimedia keys for volume and LCD brightness
 --  XF stands for Xfree86 project later succeeded by X.org
@@ -148,6 +148,7 @@ hl.bind(mainMod .. "+right", hl.dsp.layout("promote"),
     { description = "Promote a window to its own column in split layout" })
 hl.bind(mainMod .. "+left", hl.dsp.layout("swapwithmaster"),
     { description = "Swap a window with the master window in master layout(picks the next window if on master)" })
+
 -- rules only apply to an existing workspace when they're created, and the newest one wins,
 -- so each press creates a fresh rule with the other layout
 local ws2Dwindle = false
@@ -159,7 +160,6 @@ hl.bind(mainMod .. "+down", function()
         hl.workspace_rule({ workspace = "2", layout = "scrolling", layout_opts = { direction = "right" } })
     end
 end, { description = "Toggle workspace 2 between scrolling and dwindle layout" })
-
 
 --zen mode
 
