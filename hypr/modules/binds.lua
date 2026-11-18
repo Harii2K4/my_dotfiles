@@ -10,8 +10,6 @@ hl.bind(mainMod .. "+S", hl.dsp.exec_cmd("spotify-launcher"), { description = "O
 hl.bind(mainMod .. "+O", hl.dsp.exec_cmd("obsidian"), { description = "Open obsidian" })
 hl.bind(mainMod .. "+Space", hl.dsp.exec_cmd("vicinae toggle"), { description = "Open vicinae launcher" })
 hl.bind(mainMod .. "+U", hl.dsp.exec_cmd("handy --toggle-transcription"), { description = "transcription handy" })
-hl.bind(mainMod .. "+SHIFT+slash", hl.dsp.exec_cmd("~/.config/hypr/scripts/keymaps_rofi.sh"),
-    { description = "Open hyprland binds help" })
 hl.bind(mainMod .. "+SHIFT+P", hl.dsp.exec_cmd("loginctl lock-session"),
     { description = "Lock the device" })
 hl.bind(mainMod .. "+SHIFT+S", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh"),
